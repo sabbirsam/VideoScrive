@@ -1,0 +1,28 @@
+category,id,kind,license,source,status,use
+ai_models,birefnet,hf,MIT,huggingface.co/ZhengPeng7/BiRefNet,downloaded,Background removal
+ai_models,deepfilternet,git,MIT / Apache-2.0,github.com/Rikorose/DeepFilterNet,updated,"Speech enhance, noise removal"
+ai_models,depth-anything-v2-small,hf,Apache-2.0 (Small only; Base/Large are non-commercial),huggingface.co/depth-anything,downloaded,"Depth map: relight, portrait blur, 3D photo"
+ai_models,lama,git,Apache-2.0,github.com/advimman/lama,updated,Object removal (inpainting)
+ai_models,piper-voice-en,hf,"Per voice, see MODEL_CARD",huggingface.co/rhasspy/piper-voices,downloaded,Local text-to-speech
+ai_models,practical-rife,git,MIT,github.com/hzwer/Practical-RIFE,updated,"Frame interpolation, smooth slow motion (weights: follow repo README)"
+ai_models,real-esrgan,git,BSD-3-Clause,github.com/xinntao/Real-ESRGAN,updated,Upscaling (weights from the repo's GitHub releases)
+ai_models,sam2-small,hf,Apache-2.0,huggingface.co/facebook/sam2-hiera-small,downloaded,"Click-to-select object, mask tracking"
+ai_models,silero-vad,git,MIT,github.com/snakers4/silero-vad,updated,"Voice activity detection: silence cut, ducking"
+ai_models,whisper-ggml-base,hf,MIT,huggingface.co/ggerganov/whisper.cpp,downloaded,"Speech-to-text, auto captions (whisper.cpp)"
+audio_ir,our-impulse-responses,generate,Our own (generated),tools/download_all.py,generated 12 impulse responses,"Reverb impulse responses: small room, big room, hall, church, cave, corridor, bathroom, lobby, classroom, concert, stadium, plate"
+filters,glfx-js,git,MIT,github.com/evanw/glfx.js,cloned,"Reference shaders: brightness/contrast, hue/saturation, vibrance, denoise, unsharp mask, noise, sepia, vignette, zoom/tilt-shift/lens blur, swirl, bulge/pinch, ink, edge work, hexagonal pixelate, dot screen, color halftone"
+filters,gpuimage,git,BSD-3-Clause,github.com/BradLarson/GPUImage,cloned,"Reference for 125+ filter shaders: sketch, toon, emboss, kuwahara (oil paint), posterize, crosshatch, halftone, vignette, glass sphere, swirl, polar pixelate, haze, levels, tone curve, LUT"
+filters,threejs-postprocessing,git,MIT,github.com/mrdoob/three.js,cloned,"Reference shaders: film grain + scanlines, RGB shift (chromatic aberration), digital glitch, bokeh, dot screen, kaleidoscope, mirror, technicolor, sobel, luminosity, vignette, halftone"
+fonts,google-fonts,git,SIL OFL 1.1,github.com/google/fonts,cloned,Title fonts. Remove the sparse list to pull every family (about 1 GB).
+lottie,lottie-web-demos,git,MIT (repo); check each demo file before shipping,github.com/airbnb/lottie-web,cloned,Lottie test animations for building the Lottie layer
+lottie,lottiefiles,manual,"Lottie Simple License (per asset, check each)",lottiefiles.com,MANUAL: https://lottiefiles.com/free-animations,"Stickers, emoji, arrows, lower thirds. Download by hand into content/lottie/manual/"
+luts,our-luts,generate,Our own (generated),tools/download_all.py,generated 17 LUTs,"33-point .cube looks: warm, cool, b&w, sepia, faded film, teal-orange, bleach bypass, cross-process, cyber neon, matte, high contrast, vintage, day-for-night, golden hour, pastel"
+music,incompetech,manual,CC BY 4.0 (credit Kevin MacLeod),incompetech.com,MANUAL: https://incompetech.com/music/royalty-free/music.html,Background music by mood
+music,pixabay-music,manual,Pixabay Content License,pixabay.com,MANUAL: https://pixabay.com/music/,Background music
+particles,effekseer,git,MIT,github.com/effekseer/Effekseer,cloned,"Particle runtime + sample effects (sparks, fire, magic, snow)"
+sound_effects,freesound-cc0,api,CC0 1.0,freesound.org (filtered to CC0),SKIPPED: set FREESOUND_TOKEN (free key) to enable,Sound effects library. Needs a free API token.
+sound_effects,kenney-audio,manual,CC0 1.0,kenney.nl,MANUAL: https://kenney.nl/assets?q=audio,"UI sounds, interface clicks, impacts"
+sound_effects,sonniss-gdc,manual,"Royalty-free, no attribution (read Sonniss licence)",sonniss.com,MANUAL: https://sonniss.com/gameaudiogdc,Tens of GB of pro sound effects. Download by hand into content/sound_effects/manual/
+stock,pexels-videos,api,Pexels License,pexels.com,SKIPPED: set PEXELS_API_KEY (free key) to enable,"Sample stock clips. For the real product, search Pexels from inside the editor instead of bundling clips."
+stock,pixabay-videos,api,Pixabay Content License,pixabay.com,SKIPPED: set PIXABAY_API_KEY (free key) to enable,Overlays and backgrounds. Pixabay does not allow mass downloading: keep per_query small.
+transitions,gl-transitions,git,"MIT (per-file, check header)",github.com/gl-transitions,cloned,"GLSL transitions: fades, wipes, zooms, swirls, cube, doorway, pixelize, ripple, burn and ~100 more"

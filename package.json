@@ -1,0 +1,62 @@
+{
+  "name": "videoscrive",
+  "productName": "VideoScrive",
+  "version": "0.1.0",
+  "description": "AI-first desktop video editor",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "private": true,
+  "type": "module",
+  "main": "src/main/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test tests/unit/*.test.js",
+    "test:app": "node tests/app.mjs",
+    "dist": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "@mediapipe/tasks-vision": "^1.5.0",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@modelcontextprotocol/sdk": "^1.32.3"
+  },
+  "build": {
+    "appId": "local.videoscrive.app",
+    "productName": "VideoScrive",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "extraFiles": [
+      "LICENSE"
+    ],
+    "extraResources": [
+      {
+        "from": "build/bin",
+        "to": "bin"
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "VideoScrive-Setup-${version}.${ext}"
+    },
+    "electronLanguages": [
+      "en-US"
+    ],
+    "publish": null
+  }
+}

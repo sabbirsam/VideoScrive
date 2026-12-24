@@ -1,0 +1,20 @@
+# Installed packages (npm install brings them back)
+node_modules/
+
+# Secrets and logs
+.env
+.env.*
+!.env.example
+*.log
+
+# Build log with local paths, made again by every build
+dist/builder-debug.yml
+
+# Windows and editor files
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+
+# Kept on purpose: build/ (FFmpeg and icon), content/, dist/ and tests/

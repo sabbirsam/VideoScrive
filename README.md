@@ -4,9 +4,7 @@ A desktop video editor for Windows in which every edit can be made by mouse, by 
 
 Built with Electron, WebGL2 and FFmpeg. The interface is plain JavaScript with no framework and no bundler.
 
-> VideoScrive is an independent project. It is not connected to or endorsed by Wondershare or Filmora. The layout will feel familiar to Filmora users; the application code, icons and effects are our own.
-
-**Status:** version 0.3.0, early but usable. See [what is proven and what is not](PROGRESS.md), and [what is still missing](docs/FILMORA-GAPS.md).
+**Status:** version 0.1.0, early but usable. See [what is proven and what is not](PROGRESS.md), and [what is still missing](docs/FILMORA-GAPS.md).
 
 ## Features
 
@@ -44,7 +42,7 @@ Built with Electron, WebGL2 and FFmpeg. The interface is plain JavaScript with n
 
 You need 64-bit Windows.
 
-1. Get `VideoScrive-Setup-0.3.0.exe` from the [`dist`](dist) folder.
+1. Get `VideoScrive-Setup-0.1.0.exe` from the [`dist`](dist) folder.
 2. Run it. It is not signed, so Windows may show a warning.
 3. For captions and voice commands, open the AI settings and download a speech model (142 MB for the smallest).
 
@@ -143,9 +141,13 @@ Editing, export and speech to text run on your PC. The internet is used only for
 3. Add a test for what you change, and run `npm test` and `npm run test:app`.
 4. Open a pull request that says what changed and how you tested it.
 
-Use only code and media whose license allows it. Do not copy code, artwork or effect packs from Filmora or other closed-source editors. OpenShot is GPL, so do not copy its code either.
+Use only code and media whose license allows it.
 
-## Licenses of included parts
+## License
+
+VideoScrive is free software under the [GNU General Public License](LICENSE), version 3 or any later version. You may use, change and share it. If you share a changed version, share its source under the same license. It comes with no warranty.
+
+### Included parts
 
 | Part | License |
 |---|---|

@@ -1,0 +1,15 @@
+// Ready-made movements. Each entrance lists where a property comes from: 'mul' of the normal value, 'add' to it, or 'set'.
+const IN = {
+  fade: { opacity: [0, 'set'] }, fade_zoom: { scale: [0.6, 'mul'], opacity: [0, 'set'] }, slide_left: { x: [1.2, 'add'] }, slide_right: { x: [-1.2, 'add'] }, slide_up: { y: [1.2, 'add'] }, slide_down: { y: [-1.2, 'add'] }, spin: { rotation: [-270, 'add'], scale: [0.01, 'mul'] }, bounce: { y: [-0.6, 'add'] },
+  zoom_in: { scale: [0.01, 'mul'] }, zoom_out: { scale: [2, 'mul'], opacity: [0, 'set'] }, tiny_zoom: { scale: [1.12, 'mul'] }, pop: { scale: [0.3, 'mul'] }, fade_left: { x: [0.25, 'add'], opacity: [0, 'set'] }, fade_right: { x: [-0.25, 'add'], opacity: [0, 'set'] }, fade_up: { y: [0.25, 'add'], opacity: [0, 'set'] }, fade_down: { y: [-0.25, 'add'], opacity: [0, 'set'] },
+  zoom_left: { x: [0.6, 'add'], scale: [0.3, 'mul'] }, zoom_right: { x: [-0.6, 'add'], scale: [0.3, 'mul'] }, zoom_top: { y: [-0.6, 'add'], scale: [0.3, 'mul'] }, zoom_bottom: { y: [0.6, 'add'], scale: [0.3, 'mul'] }, clock_spin: { rotation: [-360, 'add'] }, tilt_in: { rotation: [35, 'add'], scale: [1.5, 'mul'], opacity: [0, 'set'] }, roll_in: { rotation: [-180, 'add'], x: [-1.2, 'add'] },
+  flip_side: { tiltY: [85, 'set'] }, flip_down: { tiltX: [-85, 'set'] }, unfold: { scaleX: [0.01, 'mul'] }, expand: { scaleY: [0.01, 'mul'] }, card_turn: { tiltY: [-80, 'set'], x: [-0.5, 'add'], opacity: [0, 'set'] }, bounce_side: { x: [-0.7, 'add'] }, blinds_up: { cropT: [0.95, 'set'] }, blinds_right: { cropR: [0.95, 'set'] },
+};
+export const BOUNCY = new Set(['bounce', 'pop', 'bounce_side']);
+// Whole-clip movements: property, size of the movement, and seconds per swing.
+export const LOOPS = { drift: ['x', 0.02, 1.5], breathe: ['scale', 0.05, 1.5], swing: ['rotation', 4, 1.5], float: ['y', 0.025, 1.2], shiver: ['x', 0.006, 0.12], pulse: ['scale', 0.12, 0.45], rock_3d: ['tiltY', 18, 1.5], nod_3d: ['tiltX', 14, 1.5], blink: ['opacity', -0.5, 0.5] };
+export const ENTRANCES = Object.keys(IN), MOVE_IN = IN, LOOP_NAMES = Object.keys(LOOPS);
+// Camera moves over the whole clip: zoom and focus point at the start and end.
+export const CAMERA = { slow_push_in: [1, 0.5, 0.5, 1.25, 0.5, 0.5], slow_pull_out: [1.25, 0.5, 0.5, 1, 0.5, 0.5], pan_left_to_right: [1.25, 0.4, 0.5, 1.25, 0.6, 0.5], pan_right_to_left: [1.25, 0.6, 0.5, 1.25, 0.4, 0.5], pan_down: [1.25, 0.5, 0.4, 1.25, 0.5, 0.6], pan_up: [1.25, 0.5, 0.6, 1.25, 0.5, 0.4], into_top_left: [1, 0.5, 0.5, 1.6, 0.31, 0.31], into_top_right: [1, 0.5, 0.5, 1.6, 0.69, 0.31], into_bottom_left: [1, 0.5, 0.5, 1.6, 0.31, 0.69], into_bottom_right: [1, 0.5, 0.5, 1.6, 0.69, 0.69], strong_zoom: [1, 0.5, 0.5, 2.2, 0.5, 0.5] };
+// Speed over the clip as [part of the source 0..1, speed].
+export const RAMPS = { montage: [[0, 3], [0.3, 0.4], [0.6, 3], [1, 0.6]], hero: [[0, 2.5], [0.4, 0.3], [0.7, 0.3], [1, 2.5]], bullet: [[0, 3], [0.45, 3], [0.5, 0.25], [0.6, 0.25], [0.65, 3], [1, 3]], jump: [[0, 0.7], [0.5, 4], [1, 0.7]], flash_in: [[0, 5], [0.4, 1], [1, 1]], flash_out: [[0, 1], [0.6, 1], [1, 5]] };

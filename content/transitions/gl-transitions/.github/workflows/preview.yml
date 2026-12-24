@@ -1,0 +1,115 @@
+name: Preview
+
+on:
+  # Any base branch: a PR of a stack targets the PR below it.
+  pull_request:
+    paths:
+      - 'transitions/*.glsl'
+
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+# SECURITY: executes untrusted PR code (renders the contributed shader), so it runs
+# read-only with no secrets, and only on pull_request (never in the default branch
+# context, so no cache poisoning). Publishing GIFs and commenting happens in the
+# trusted preview-comment.yml (workflow_run), which never executes PR code.
+# To preview an older PR that never ran this workflow, close and reopen it.
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The merge commit and its base parent, for the diff below.
+          fetch-depth: 2
+
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb mesa-utils libgl1-mesa-dri libglapi-mesa libosmesa6 ffmpeg
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prod --filter gl-transitions-repository
+
+      - name: Detect transitions
+        id: detect
+        env:
+          PULL_REQUEST_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          # Added, changed and renamed transitions; a removed one has nothing to render (d).
+          # HEAD is the merge commit of the PR into its base (HEAD^1), so a PR of a stack only
+          # previews its own transitions, not those of the PRs below it.
+          FILES=$(git diff --name-only --diff-filter=d HEAD^1 HEAD -- 'transitions/*.glsl' | tr '\n' ' ')
+          if [ -z "$FILES" ]; then
+            echo "No .glsl files changed"
+            echo "files=" >> $GITHUB_OUTPUT
+          else
+            echo "files=$FILES" >> $GITHUB_OUTPUT
+          fi
+          echo "pr=$PULL_REQUEST_NUMBER" >> $GITHUB_OUTPUT
+
+      - name: Validate and render previews
+        if: steps.detect.outputs.files != ''
+        env:
+          FILES: ${{ steps.detect.outputs.files }}
+          PR_NUMBER: ${{ steps.detect.outputs.pr }}
+        run: |
+          mkdir -p /tmp/previews
+          # PR number travels via the artifact since workflow_run data is empty for forks.
+          printf '%s' "$PR_NUMBER" > /tmp/previews/pr.txt
+          # Every changed transition is validated, but only the first PREVIEWS are rendered: the
+          # comment shows them and lists the others with their validation result.
+          xvfb-run -s "-ac -screen 0 1280x1024x24" bash -c '
+            PREVIEWS=6
+            count=0
+            # Random photos on each run, and a different trio for each transition of the run.
+            SEED=$((RANDOM * 32768 + RANDOM))
+            for file in $FILES; do
+              name=$(basename "$file" .glsl)
+              echo "=== Validating $name ==="
+              node scripts/checks/validate-transition.mjs \
+                --transition "$file" > "/tmp/previews/${name}.validation.json" 2>/dev/null || true
+              cat "/tmp/previews/${name}.validation.json"
+              echo ""
+              count=$((count + 1))
+              [ "$count" -le "$PREVIEWS" ] || continue
+              echo "=== Rendering $name ==="
+              node scripts/rendering/render-preview.mjs \
+                --transition "$file" \
+                --seed $((SEED + count)) \
+                --output "/tmp/previews/${name}.gif" \
+                --output-black "/tmp/previews/${name}.black.gif" 2>&1 || echo "Failed: $name"
+            done
+          '
+
+      # The GPU cost of the changed transitions, relative to Fade, measured on the CPU
+      # (llvmpipe): an estimate, so it only warns in the comment and never fails the job.
+      - name: Measure the frame cost
+        if: steps.detect.outputs.files != ''
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          FILES: ${{ steps.detect.outputs.files }}
+        run: |
+          xvfb-run -a -s "-ac -screen 0 1280x1024x24" node scripts/checks/benchmark-transitions.mjs --software --timeout 180 \
+            --json /tmp/previews/cost.json $FILES
+
+      - name: Upload previews as artifact
+        if: steps.detect.outputs.files != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: transition-previews
+          path: |
+            /tmp/previews/*.gif
+            /tmp/previews/*.validation.json
+            /tmp/previews/cost.json
+            /tmp/previews/pr.txt
+          if-no-files-found: warn
