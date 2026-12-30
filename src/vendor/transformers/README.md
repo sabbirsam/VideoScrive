@@ -7,7 +7,10 @@ Copied unchanged from `node_modules` so the page (served only from `src/`) can l
 | `transformers.min.js` | `@huggingface/transformers/dist` (browser bundle, includes the ONNX Runtime Web loader) | 4.3.2 | Apache-2.0, `LICENSE-transformers.txt` |
 | `ort-wasm-simd-threaded.asyncify.mjs`, `.wasm` (the build this Transformers.js bundle loads, for both WebGPU and WebAssembly) | `onnxruntime-web/dist` | 1.31.0-dev.20260914-8d85527a0 (the version Transformers.js 4.3.2 pins) | MIT, `LICENSE-onnxruntime.txt` |
 
-Refresh: copy the same files again after updating the packages.
+`transformers.min.js` is not in git: `npm install` copies it here (`tools/copy-vendor.mjs`), because GitHub push
+protection mistakes a model name in it for an API key.
+
+Refresh: copy the other files again after updating the packages.
 
 AI models are not stored here. They are downloaded once by the main process (`src/main/feat-ai.js`)
 into `%APPDATA%\VideoScrive\models\hf\<repo>` and read through `wvs://app/__media`.

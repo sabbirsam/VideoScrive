@@ -18,3 +18,6 @@ desktop.ini
 .idea/
 
 # Kept on purpose: build/ (FFmpeg and icon), content/, dist/ and tests/
+
+# Copied from node_modules by npm install (tools/copy-vendor.mjs). GitHub mistakes a name in it for an API key.
+src/vendor/transformers/transformers.min.js

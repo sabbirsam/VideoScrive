@@ -14,6 +14,7 @@
   "type": "module",
   "main": "src/main/main.js",
   "scripts": {
+    "postinstall": "node tools/copy-vendor.mjs",
     "start": "electron .",
     "test": "node --test tests/unit/*.test.js",
     "test:app": "node tests/app.mjs",

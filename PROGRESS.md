@@ -378,6 +378,7 @@ Refresh or add content: `python ..\Filmora-Study\tools\download_all.py --out con
 
 - Project folder: `VideoScrive`, inside the Filmora download folder. It is being prepared for a public GitHub repository: `README.md`, `.gitignore` and `.gitattributes` (Git LFS) are ready, nothing is committed yet. License: GPL v3 or later. The projects in `content/` are plain copies; `content/VERSIONS.md` has their sources and commits. From source the app uses `build/bin/ffmpeg.exe`.
 - Use Node 24; the system Node 18 is too old. PowerShell: `$env:PATH = "C:\Tools\RE\node24;$env:PATH"`. Git Bash: `export PATH="/c/Tools/RE/node24:$PATH"`.
+- `src/vendor/transformers/transformers.min.js` is not in git (GitHub push protection mistakes a model name in it for an API key). `npm install` copies it from `node_modules` with `tools/copy-vendor.mjs` (2026-12-30).
 - `npm start` opens the app. `npm test` runs unit tests. `npm run dist` builds the installer in about 2 minutes.
 - `npm run test:app` tests the real app in three windows at once, in about 1 minute. For one test: `node tests/app.mjs "--only=part of its name"`. For the packaged app: `node tests/app.mjs dist/win-unpacked/VideoScrive.exe`.
 - Results and pictures go to `%TEMP%\wvs-selftest-1`, `-2` and `-3`. The windows are shown on purpose, because a hidden window does not paint.
