@@ -1,0 +1,13 @@
+{
+  "name": "Mall Photo",
+  "category": "80s Retro",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "props": {
+    "exposure": 0.08,
+    "tint": 0.1,
+    "saturation": 0.22,
+    "contrast": 0.08,
+    "vignette": 0.2
+  }
+}

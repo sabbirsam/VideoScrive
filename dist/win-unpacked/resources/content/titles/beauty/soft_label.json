@@ -1,0 +1,16 @@
+{
+  "name": "Soft Label",
+  "category": "Beauty",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "style": {
+    "font": "Poppins",
+    "size": 48,
+    "bold": false,
+    "color": "#5a3640",
+    "background": "#ffe9eee8",
+    "radius": 40,
+    "shadow": 0.15,
+    "animIn": "rise"
+  }
+}

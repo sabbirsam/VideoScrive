@@ -1,0 +1,37 @@
+{
+  "name": "Ribbed Glass",
+  "category": "Trending",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "params": [
+    [
+      "ribs",
+      "Ribs",
+      6,
+      80,
+      26
+    ],
+    [
+      "bend",
+      "Bend",
+      0,
+      1,
+      0.55
+    ],
+    [
+      "angle",
+      "Angle",
+      0,
+      90,
+      0
+    ],
+    [
+      "shine",
+      "Shine",
+      0,
+      1,
+      0.4
+    ]
+  ],
+  "glsl": "vec4 C(vec2 q){return T(clamp(q,.0005,.9995));}\nvec4 fx(vec2 uv){vec2 q=(uv-.5)*vec2(asp,1.);float a=radians(u_angle);vec2 d=vec2(cos(a),sin(a));float x=dot(q,d)*u_ribs/asp;float f=fract(x)-.5;float off=f*abs(f)*4.*u_bend/u_ribs*asp*1.8;vec3 s=vec3(0);for(int i=0;i<10;i++){float k=(float(i)/9.-.5)*.35*u_bend/u_ribs*asp;vec2 p=q+d*(off+k);vec2 r=p/vec2(asp,1.)+.5;s+=vec3(C(r+d*.0022*u_bend).r,C(r).g,C(r-d*.0022*u_bend).b);}s/=10.;s*=1.-.3*u_shine*smoothstep(.3,.5,abs(f));s+=u_shine*.17*smoothstep(.12,0.,abs(f+.27));return vec4(s,C(uv).a);}"
+}

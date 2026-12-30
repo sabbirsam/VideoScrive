@@ -1,0 +1,13 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:transparent;font-family:'Segoe UI',sans-serif;user-select:none}
+#edge{position:absolute;inset:0;border:6px solid #ffb020;box-sizing:border-box;border-radius:6px;opacity:0;transition:opacity .2s}
+#area{position:absolute;display:none;border:3px dashed #ff3b55;box-shadow:0 0 0 9999px rgba(0,0,0,.35)}
+#area.rec{box-shadow:none;border:2px dashed rgba(255,59,85,.9)}
+#num{position:absolute;left:50%;top:50%;width:260px;height:260px;margin:-130px 0 0 -130px;border-radius:50%;background:rgba(15,15,22,.82);color:#fff;font:800 150px/260px 'Segoe UI',sans-serif;text-align:center;display:none;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+#label{position:absolute;left:50%;top:calc(50% + 150px);transform:translateX(-50%);background:rgba(15,15,22,.82);color:#fff;padding:8px 16px;border-radius:20px;font-size:16px;display:none}
+</style></head>
+<body><div id="edge"></div><div id="area"></div><div id="num"></div><div id="label">Recording this screen</div>
+<script src="rec-overlay.js"></script></body></html>

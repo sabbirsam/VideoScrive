@@ -2,6 +2,10 @@
 export function classify({ status = 0, message = '', retryAfter = 0 }) {
   const m = message.toLowerCase();
   if (status === 401 || (status === 403 && /key|auth|permission/.test(m)) || (status === 400 && /api key not valid|invalid api key/.test(m))) return { kind: 'bad_key', rest: Infinity };
+  // Google says "quota" for its short per-minute limits too, and tells when to come back: then rest only that long.
+  const again = status === 429 && /retry in ([\d.]+)\s*(ms|s)\b/.exec(m);
+  if (again) return { kind: 'rate_limit', rest: Math.max(1000, Math.ceil(again[1] * (again[2] === 's' ? 1000 : 1))) };
+  if (/oauth refresh failed \(http 4|no refresh is available|credentials file/.test(m)) return { kind: 'sign_in_again', rest: Infinity };
   if (status === 402 || /insufficient_quota|exceeded your current quota|credit balance|spend(ing)? (limit|cap)|billing/.test(m)) return { kind: 'quota', rest: 3600e3 };
   if (status === 429) return { kind: 'rate_limit', rest: Math.max(1000, retryAfter * 1000 || 60e3) };
   if (status === 0 || status === 408 || status >= 500) return { kind: 'temporary', rest: 10e3 };

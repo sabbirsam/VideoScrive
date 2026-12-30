@@ -1,0 +1,10 @@
+{
+  "name": "Simple Lower Third",
+  "about": "See-through name tag: a bar slides in and the name rises.",
+  "duration": 5,
+  "transparent": true,
+  "vars": { "name": "Your Name", "role": "What you do", "accent": "#ffb020" },
+  "html": "<div class=\"lt\"><div class=\"bar\"></div><div class=\"n\"></div><div class=\"r\"></div></div>",
+  "css": ".lt{position:absolute;left:calc(90*var(--u));bottom:calc(110*var(--u));font-family:Inter,'Segoe UI',sans-serif;color:#fff}.bar{position:absolute;left:0;top:0;bottom:0;width:100%;background:rgba(10,10,16,.85);border-radius:calc(12*var(--u));transform-origin:0 50%}.n{position:relative;font:700 calc(54*var(--u)) Inter;padding:calc(18*var(--u)) calc(30*var(--u)) 0}.r{position:relative;font:500 calc(30*var(--u)) Inter;opacity:.8;padding:calc(4*var(--u)) calc(30*var(--u)) calc(20*var(--u))}",
+  "js": "const v=VS.vars||{};document.querySelector('.n').textContent=v.name;document.querySelector('.r').textContent=v.role;document.querySelector('.bar').style.boxShadow='inset 0 calc(-4*var(--u)) 0 '+v.accent;const tl=VS.timeline();tl.from('.bar',{scaleX:0,duration:.6,ease:'expo.out'}).from('.n',{y:40*VS.u,opacity:0,duration:.5,ease:'power3.out'},'-=.3').from('.r',{opacity:0,duration:.4},'-=.2').to('.lt',{opacity:0,duration:.4},'+=3.2');"
+}

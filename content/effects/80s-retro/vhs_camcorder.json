@@ -1,0 +1,23 @@
+{
+  "name": "VHS Camcorder",
+  "category": "80s Retro",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "params": [
+    [
+      "amount",
+      "Amount",
+      0,
+      1,
+      0.8
+    ],
+    [
+      "tracking",
+      "Tracking noise",
+      0,
+      1,
+      0.6
+    ]
+  ],
+  "glsl": "vec4 C(vec2 q){return T(clamp(q,.0005,.9995));}\nvec4 fx(vec2 uv){float a=u_amount,t=floor(time*24.),ln=floor(uv.y*270.);float j=(H(vec2(ln,t))-.5)*.003*a;float band=smoothstep(.07,0.,abs(fract(uv.y*.9-time*.11)-.5))*u_tracking*a;j+=band*(N(vec2(uv.y*90.,t))-.3)*.05;float hs=smoothstep(.962,.985,uv.y)*a;j+=hs*(.03+.05*N(vec2(ln*.4,t)));vec2 p=uv+vec2(j,0);vec4 b=C(p);vec3 ch=vec3(0),yy=vec3(0);for(int i=0;i<9;i++){float k=float(i)/8.;ch+=C(p+vec2((k-.25)*.016*a,0)).rgb;yy+=C(p+vec2((k-.5)*.003*a,0)).rgb;}ch/=9.;yy/=9.;float y=L(yy);vec3 c=y+(ch-L(ch))*(1.+.35*a);c=mix(c,c*.86+vec3(.055,.045,.07),a);c+=(H(vec2(floor(uv.x*480.),ln)+t*1.7)-.5)*.13*a;c+=step(.955,H(vec2(floor(uv.x*170.),ln)+t))*(band+hs)*.75;c*=1.-.1*a*step(.5,fract(uv.y*270.));return vec4(c,b.a);}"
+}

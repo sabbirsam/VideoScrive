@@ -1,0 +1,37 @@
+{
+  "name": "Synthwave Grid",
+  "category": "80s Retro",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "params": [
+    [
+      "amount",
+      "Amount",
+      0,
+      1,
+      0.9
+    ],
+    [
+      "horizon",
+      "Horizon",
+      0.35,
+      0.9,
+      0.64
+    ],
+    [
+      "sun",
+      "Sun",
+      0,
+      1,
+      0.8
+    ],
+    [
+      "speed",
+      "Speed",
+      0,
+      3,
+      1
+    ]
+  ],
+  "glsl": "vec4 C(vec2 q){return T(clamp(q,.0005,.9995));}\nvec4 fx(vec2 uv){vec4 b=C(uv);vec3 c=b.rgb;float a=u_amount;c=mix(c,c*vec3(.75,.5,.95)+vec3(.09,.0,.13),.55*a);vec2 q=vec2((uv.x-.5)*asp,uv.y-u_horizon);vec2 s=q+vec2(0,.2);float r=length(s),sy=(s.y+.24)/.48;float sun=smoothstep(.243,.24,r)*step(q.y,0.);float cut=step(.0+.42*max(sy-.35,0.),abs(fract(sy*9.)-.5)*1.+.02);vec3 sc=mix(vec3(1.,.86,.25),vec3(1.,.12,.55),smoothstep(0.,.85,sy));c=mix(c,sc,sun*cut*u_sun*a);c+=vec3(1.,.2,.55)*exp(-max(r-.24,0.)*9.)*.3*u_sun*a*step(q.y,0.);if(q.y>0.){float z=.1/(q.y+.004);vec2 g=vec2(q.x*z*8.,z*5.+time*u_speed*1.6);vec2 w=fwidth(g)*1.3;vec2 l=smoothstep(w,vec2(0),abs(fract(g)-.5)-.5+w);l=smoothstep(vec2(.5)-w-.02,vec2(.5),abs(fract(g)-.5));float k=max(l.x,l.y)*smoothstep(.0,.1,q.y);c=mix(c,vec3(.06,.0,.14),.62*a);c+=mix(vec3(1.,.1,.75),vec3(.1,.8,1.),smoothstep(0.,.4,q.y))*k*a;}c+=vec3(1.,.35,.85)*exp(-abs(q.y)*70.)*.8*a;return vec4(c,b.a);}"
+}

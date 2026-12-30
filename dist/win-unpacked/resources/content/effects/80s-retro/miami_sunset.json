@@ -1,0 +1,23 @@
+{
+  "name": "Miami Sunset",
+  "category": "80s Retro",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "params": [
+    [
+      "amount",
+      "Amount",
+      0,
+      1,
+      0.65
+    ],
+    [
+      "glow",
+      "Glow",
+      0,
+      1,
+      0.4
+    ]
+  ],
+  "glsl": "vec4 C(vec2 q){return T(clamp(q,.0005,.9995));}\nvec3 bl(vec2 uv,float r,float th){vec3 s=vec3(0);for(int i=0;i<56;i++){float f=float(i)+.5,a=f*2.39996,k=sqrt(f/56.);vec3 q=C(uv+vec2(cos(a),sin(a))*k*r*S/res).rgb;s+=q*smoothstep(th,min(th+.35,1.01),L(q)+.001);}return s/56.;}\nvec4 fx(vec2 uv){vec4 b=C(uv);float y=L(b.rgb);vec3 g=mix(vec3(1.,.42,.25),vec3(.95,.15,.62),smoothstep(0.,.5,uv.y));g=mix(g,vec3(.15,.32,.9),smoothstep(.45,1.,uv.y));vec3 t=mix(mix(vec3(.1,.03,.24),g,smoothstep(0.,.62,y)),vec3(1.,.93,.78),smoothstep(.6,1.,y));vec3 c=mix(b.rgb,mix(t,t*.45+b.rgb*.65,.45),u_amount);c+=bl(uv,46.,.5)*vec3(1.,.55,.75)*u_glow*.9;return vec4(c,b.a);}"
+}

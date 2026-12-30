@@ -1,0 +1,14 @@
+{
+  "name": "Blush Script",
+  "category": "Beauty",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "style": {
+    "font": "Dancing Script",
+    "size": 130,
+    "color": "#ffe4ea",
+    "shadow": 0.35,
+    "animIn": "letters_fade",
+    "animDuration": 1.3
+  }
+}

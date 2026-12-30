@@ -1,0 +1,15 @@
+{
+  "name": "Lime Tag",
+  "category": "Trending",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "style": {
+    "font": "Poppins",
+    "size": 66,
+    "color": "#0c0c0c",
+    "background": "#c8ff2e",
+    "radius": 10,
+    "shadow": 0,
+    "animIn": "letters_pop"
+  }
+}

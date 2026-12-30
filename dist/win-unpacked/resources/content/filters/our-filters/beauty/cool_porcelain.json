@@ -1,0 +1,12 @@
+{
+  "name": "Cool Porcelain",
+  "category": "Beauty",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "props": {
+    "temperature": -0.12,
+    "exposure": 0.12,
+    "saturation": -0.12,
+    "contrast": -0.05
+  }
+}

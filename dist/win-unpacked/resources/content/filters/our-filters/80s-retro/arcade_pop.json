@@ -1,0 +1,12 @@
+{
+  "name": "Arcade Pop",
+  "category": "80s Retro",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "props": {
+    "saturation": 0.45,
+    "contrast": 0.24,
+    "vibrance": 0.2,
+    "sharpen": 0.25
+  }
+}

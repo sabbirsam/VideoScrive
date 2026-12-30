@@ -121,4 +121,20 @@ test('requests fail over to the next key, and history converts', async () => {
     assert.deepEqual(o.map((m) => m.role), ['system', 'user', 'assistant', 'tool', 'user']);
   } finally { globalThis.fetch = real; }
 });
+test('Google short limits rest only as long as asked, and an ended sign-in asks to sign in again', () => {
+  assert.deepEqual(classify({ status: 429, message: 'You exceeded your current quota. Please retry in 23.4s.' }), { kind: 'rate_limit', rest: 23400 });
+  assert.equal(classify({ message: 'User OAuth refresh failed (HTTP 400): invalid_grant' }).kind, 'sign_in_again'); assert.equal(classify({ message: 'fetch failed' }).kind, 'temporary');
+});
 test('end helper', () => assert.equal(endOf({ start: 1, duration: 2 }), 3));
+test('cutting linked clips makes two linked pairs, so one part can go and the gap closes on both tracks', () => {
+  const h = setup(), v = h.run('add_clip', { mediaId: 'm1' }), a = h.run('add_clip', { mediaId: 'm3', start: 0, duration: 10 }); h.run('group_clips', { clipIds: [v.id, a.id] });
+  const half = (id) => h.project.clips.find((c) => c.id === id).group;
+  const one = h.run('split_clip', { time: 4, clipIds: [v.id, a.id] }).newClips; assert.equal(one.length, 2);
+  assert.equal(half(v.id), half(a.id)); assert.equal(half(one[0].id), half(one[1].id)); assert.notEqual(half(v.id), half(one[0].id));
+  const two = h.run('split_clip', { time: 6, clipIds: one.map((c) => c.id) }).newClips;
+  h.run('delete_clips', { clipIds: one.map((c) => c.id), ripple: true }); for (const c of two) near(h.project.clips.find((x) => x.id === c.id).start, 4);
+});
+test('switching off effects on an audio track plays the sound as recorded', async () => {
+  const { plainSound, clipFilters } = await import('../../src/core/audio.js'), h = setup(), a = h.run('add_clip', { mediaId: 'm3', start: 0 }); h.run('set_clip', { clipIds: [a.id], denoise: true });
+  const c = h.project.clips.find((x) => x.id === a.id); assert.match(clipFilters(plainSound(c, { type: 'audio' })), /afftdn/); assert.doesNotMatch(clipFilters(plainSound(c, { type: 'audio', effectsOff: true })), /afftdn/); assert.match(clipFilters(plainSound(c, { type: 'video', effectsOff: true })), /afftdn/);
+});

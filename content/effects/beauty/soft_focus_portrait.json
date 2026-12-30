@@ -1,0 +1,23 @@
+{
+  "name": "Soft Focus Portrait",
+  "category": "Beauty",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "params": [
+    [
+      "amount",
+      "Amount",
+      0,
+      1,
+      0.5
+    ],
+    [
+      "radius",
+      "Softness",
+      4,
+      70,
+      28
+    ]
+  ],
+  "glsl": "vec4 C(vec2 q){return T(clamp(q,.0005,.9995));}\nvec3 bl(vec2 uv,float r,float th){vec3 s=vec3(0);for(int i=0;i<56;i++){float f=float(i)+.5,a=f*2.39996,k=sqrt(f/56.);vec3 q=C(uv+vec2(cos(a),sin(a))*k*r*S/res).rgb;s+=q*smoothstep(th,min(th+.35,1.01),L(q)+.001);}return s/56.;}\nvec4 fx(vec2 uv){vec4 b=C(uv);vec3 g=bl(uv,u_radius,-.4);vec3 sc=1.-(1.-b.rgb)*(1.-g*.75);vec3 c=mix(b.rgb,mix(sc,g,.25),u_amount);c=mix(c,(c-.5)*1.06+.49,u_amount);return vec4(c,b.a);}"
+}

@@ -1,0 +1,23 @@
+{
+  "name": "Vintage Swirl Lens",
+  "category": "Cinematic",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "params": [
+    [
+      "amount",
+      "Amount",
+      0,
+      1,
+      0.6
+    ],
+    [
+      "focus",
+      "Sharp middle",
+      0.05,
+      0.7,
+      0.28
+    ]
+  ],
+  "glsl": "vec4 C(vec2 q){return T(clamp(q,.0005,.9995));}\nvec4 fx(vec2 uv){vec2 q=(uv-.5)*vec2(asp,1.);float r=length(q),k=smoothstep(u_focus,u_focus+.55,r)*u_amount;vec3 s=vec3(0);float w=0.;for(int i=0;i<44;i++){float f=(float(i)+.5)/44.*2.-1.;float an=f*.2*k;float ra=1.+.02*k*sin(float(i)*2.4);vec3 c=C((R(an)*q*ra)/vec2(asp,1.)+.5).rgb;float g=1.+2.5*pow(L(c),3.);s+=c*g;w+=g;}s/=w;s*=1.-.45*u_amount*smoothstep(.45,1.1,r);return vec4(s,C(uv).a);}"
+}

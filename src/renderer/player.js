@@ -1,6 +1,6 @@
 // Live preview: keeps media elements in step with the playhead and mixes their sound.
-import { valueAt, endOf, previousClip, projectDuration, clipsOn, expand } from '../core/model.js';
-import { soundChain } from '../core/audio.js';
+import { valueAt, endOf, leadOf, tailOf, projectDuration, expand } from '../core/model.js';
+import { soundChain, streamOf, plainSound, EQ_BANDS, EQ_Q } from '../core/audio.js';
 import { Engine, loadLuts, luts } from './engine.js';
 
 export const mediaUrl = (file) => 'wvs://app/__media?path=' + encodeURIComponent(file);
@@ -39,8 +39,8 @@ export class Player {
   busLevel(id) { if (!this.playing) return 0; let m = 0; for (const [k, b] of this.buses) if (k === id || k.startsWith(id + '/')) { b.meter.getFloatTimeDomainData(b.buf); for (const v of b.buf) m = Math.max(m, Math.abs(v)); } return m; }
   // Voice filters, pitch and noise reduction cannot run live, so a copy of the sound is made in the background and swapped in.
   soundFor(c, m) {
-    const chain = soundChain(c); if (!chain.length) return null; const key = m.path + '|' + chain.join(); let e = this.sounds.get(key);
-    if (!e) { this.sounds.set(key, (e = { path: null })); if (m.duration > 120) this.app.toast('Preparing the changed sound. Until then you hear the original.'); e.promise = host.call('media:sound', { file: m.path, sound: c.sound, denoise: c.denoise, voiceEnhance: c.voiceEnhance }).then((f) => { e.path = f; this.dirty = true; }, (x) => { e.failed = true; this.app.toast(`Could not prepare the sound: ${x.message}`, true); }); }
+    const chain = soundChain(c), rv = c.sound?.reverb?.path ? c.sound.reverb : null, stream = streamOf(c, m); if (!chain.length && !rv && !stream) return null; const key = m.path + '|' + stream + '|' + chain.join() + (rv ? `|${rv.path}|${rv.mix}` : ''); let e = this.sounds.get(key);
+    if (!e) { this.sounds.set(key, (e = { path: null })); if (m.duration > 120) this.app.toast('Preparing the changed sound. Until then you hear the original.'); e.promise = host.call('media:sound', { file: m.path, sound: c.sound, denoise: c.denoise, voiceEnhance: c.voiceEnhance, audioStream: stream }).then((f) => { e.path = f; this.dirty = true; }, (x) => { e.failed = true; this.app.toast(`Could not prepare the sound: ${x.message}`, true); }); }
     return e.path;
   }
   item(c, m) {
@@ -53,8 +53,8 @@ export class Player {
       el.addEventListener('error', () => this.needProxy(m)); el.addEventListener('loadedmetadata', () => { if (m.kind === 'video' && el.tagName === 'VIDEO' && !el.videoWidth) this.needProxy(m); });
       if (m.hasAudio || m.kind === 'audio') {
         const ac = this.audio(), band = (type, f) => { const b = ac.createBiquadFilter(); b.type = type; b.frequency.value = f; return b; };
-        i.low = band('lowshelf', 200); i.mid = band('peaking', 1000); i.high = band('highshelf', 4000); i.gain = ac.createGain();
-        i.bal = this.balancer(); i.src = ac.createMediaElementSource(el); i.src.connect(i.low).connect(i.mid).connect(i.high).connect(i.gain).connect(i.bal.input);
+        i.low = band('lowshelf', 200); i.mid = band('peaking', 1000); i.high = band('highshelf', 4000); i.gain = ac.createGain(); i.bands = EQ_BANDS.map((f) => { const b = band('peaking', f); b.Q.value = EQ_Q; return b; });
+        i.bal = this.balancer(); i.src = ac.createMediaElementSource(el); i.src.connect(i.low).connect(i.mid).connect(i.high); i.bands.reduce((a, b) => a.connect(b), i.high).connect(i.gain).connect(i.bal.input);
       } else el.muted = true;
       this.items.set(c.id, i);
     }
@@ -77,25 +77,28 @@ export class Player {
       if (c.type !== 'media' || c.disabled) continue;
       const m = p.media.find((x) => x.id === c.mediaId); if (!m || m.kind === 'image') continue;
       const k = tracks.get(c.trackId); if (k.type === 'video' && k.hidden && k.muted) continue;
-      const next = clipsOn(p, c.trackId).find((n) => n.transition && previousClip(p, n) === c), tail = next ? next.transition.duration : 0, on = t >= c.start - 1e-6 && t < endOf(c) - 1e-6;
-      if (t < c.start - 1.2 || t >= endOf(c) + tail) continue;
-      out.set(c.id, { c, m, on, sound: on && !c.muted && !k.muted });
+      const tail = tailOf(p, c), lead = leadOf(p, c), on = t >= c.start - 1e-6 && t < endOf(c) - 1e-6;
+      if (t < c.start - 1.2 - lead || t >= endOf(c) + tail) continue;
+      out.set(c.id, { c, m, on, lead, sound: on && !c.muted && !k.muted });
     }
     return out;
   }
   sync(p, t) {
     const want = this.wanted(p, t), byId = new Map(p.tracks.map((k) => [k.id, k])); for (const [id, b] of this.buses) { const k = byId.get(id); if (k) { b.gain.gain.value = k.volume ?? 1; b.bal.set(k.pan || 0); } }
     for (const id of [...this.items.keys()]) if (!want.has(id)) this.drop(id);
-    for (const { c, m, on, sound } of want.values()) {
-      const i = this.item(p.tracks.find((k) => k.id === c.trackId).type === 'audio' ? { ...c, audioOnly: true } : c, m), el = i.el, lt = t - c.start, at = Math.min(Math.max(0, m.duration - 0.05), Math.max(0, c.in + Math.max(0, lt) * c.speed));
+    for (const { c: own, m, on, lead, sound } of want.values()) {
+      const c = plainSound(own, byId.get(own.trackId));
+      const i = this.item(p.tracks.find((k) => k.id === c.trackId).type === 'audio' ? { ...c, audioOnly: true } : c, m), el = i.el, lt = t - c.start, at = Math.min(Math.max(0, m.duration - 0.05), Math.max(0, c.in + Math.max(-lead, lt) * c.speed));
       if (i.gain) {
         const fade = Math.min(1, c.fadeIn ? lt / c.fadeIn : 1, c.fadeOut ? (c.duration - lt) / c.fadeOut : 1);
-        this.swapSound(i, this.soundFor(c, m)); i.bal.set(valueAt(c, 'pan', lt)); if (i.track !== c.trackId) { i.bal.output.disconnect(); const k = byId.get(c.trackId), b = this.bus(c.trackId); b.gain.gain.value = k.volume ?? 1; b.bal.set(k.pan || 0); i.bal.output.connect(b.gain); i.track = c.trackId; }
-        i.gain.gain.value = sound ? valueAt(c, 'volume', lt) * Math.max(0, fade) : 0; i.low.gain.value = c.eq.low; i.mid.gain.value = c.eq.mid; i.high.gain.value = c.eq.high;
+        const file = this.soundFor(c, m); this.swapSound(i, file); i.bal.set(valueAt(c, 'pan', lt)); if (i.track !== c.trackId) { i.bal.output.disconnect(); const k = byId.get(c.trackId), b = this.bus(c.trackId); b.gain.gain.value = k.volume ?? 1; b.bal.set(k.pan || 0); i.bal.output.connect(b.gain); i.track = c.trackId; }
+        i.gain.gain.value = sound && (file || !streamOf(c, m)) ? valueAt(c, 'volume', lt) * Math.max(0, fade) : 0; i.low.gain.value = c.eq.low; i.mid.gain.value = c.eq.mid; i.high.gain.value = c.eq.high; i.bands.forEach((b, k) => { b.gain.value = c.eq.bands?.[k] || 0; });
       }
-      for (const e of i.fx ? [el, i.fx] : [el]) if (this.playing && t >= c.start && at < m.duration - 0.06) {
-        e.playbackRate = Math.min(16, Math.max(0.0625, c.speed));
-        if (Math.abs(e.currentTime - at) > (e.paused ? 0.04 : 0.22 * Math.max(1, c.speed))) e.currentTime = at;
+      for (const e of i.fx ? [el, i.fx] : [el]) if (this.playing && t >= c.start - lead && c.in + lt * c.speed >= 0 && at < m.duration - 0.06) {
+        // Small drift is caught up by playing a little faster or slower; only a large gap is fixed by seeking, which can show a gap.
+        const drift = at - e.currentTime, base = Math.min(16, Math.max(0.0625, c.speed));
+        if (e.paused ? Math.abs(drift) > 0.04 : Math.abs(drift) > 0.6 * Math.max(1, c.speed)) { e.currentTime = at; e.playbackRate = base; }
+        else e.playbackRate = Math.abs(drift) > 0.05 ? Math.min(16, Math.max(0.0625, base * (1 + Math.max(-0.25, Math.min(0.25, drift))))) : base;
         if (e.paused) e.play().catch(() => {});
       } else { if (!e.paused) e.pause(); if (Math.abs(e.currentTime - at) > 0.4 / p.fps && !e.seeking) e.currentTime = at; }
     }
@@ -103,7 +106,7 @@ export class Player {
   source = (c, m) => {
     if (m.kind === 'image') { const e = picture(m.path); if (!e.ready) { e.promise.then(() => { this.dirty = true; }, () => {}); return null; } return e.ready; }
     const i = this.items.get(c.id), el = i?.el;
-    if (!el || el.readyState < 2 || !el.videoWidth) return null;
+    if (!el || el.readyState < 2 || el.seeking || !el.videoWidth) return null;
     return { image: el, width: el.videoWidth, height: el.videoHeight, key: null };
   };
   tick() {

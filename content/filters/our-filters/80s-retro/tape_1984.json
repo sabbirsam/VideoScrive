@@ -1,0 +1,13 @@
+{
+  "name": "Tape 1984",
+  "category": "80s Retro",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "props": {
+    "contrast": -0.12,
+    "shadows": 0.22,
+    "saturation": 0.12,
+    "temperature": 0.1,
+    "tint": 0.12
+  }
+}

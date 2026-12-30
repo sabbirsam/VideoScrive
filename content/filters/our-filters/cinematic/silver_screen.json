@@ -1,0 +1,13 @@
+{
+  "name": "Silver Screen",
+  "category": "Cinematic",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "props": {
+    "saturation": -1,
+    "contrast": 0.22,
+    "shadows": 0.08,
+    "highlights": -0.08,
+    "vignette": 0.3
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "Polaroid Summer",
+  "category": "80s Retro",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "props": {
+    "temperature": 0.28,
+    "contrast": -0.15,
+    "shadows": 0.24,
+    "highlights": -0.12,
+    "saturation": -0.08
+  }
+}

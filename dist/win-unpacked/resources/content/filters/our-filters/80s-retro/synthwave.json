@@ -1,0 +1,13 @@
+{
+  "name": "Synthwave",
+  "category": "80s Retro",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "props": {
+    "tint": 0.95,
+    "temperature": -0.45,
+    "contrast": 0.15,
+    "vibrance": 0.4,
+    "shadows": 0.08
+  }
+}

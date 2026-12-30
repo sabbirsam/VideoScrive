@@ -1,0 +1,15 @@
+{
+  "name": "Tape Label",
+  "category": "80s Retro",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "style": {
+    "font": "Caveat",
+    "size": 88,
+    "color": "#1d1d2b",
+    "background": "#f6efd9",
+    "radius": 4,
+    "shadow": 0.4,
+    "animIn": "pop"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "name": "Lost Signal",
+  "category": "80s Retro",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "params": [
+    [
+      "amount",
+      "Amount",
+      0,
+      1,
+      0.7
+    ],
+    [
+      "speed",
+      "Speed",
+      0,
+      3,
+      1
+    ]
+  ],
+  "glsl": "vec4 C(vec2 q){return T(clamp(q,.0005,.9995));}\nvec4 fx(vec2 uv){float t=time*u_speed,s=floor(t*1.6),hit=step(.45,H(vec2(s,3.)));float f=fract(t*1.6);float k=hit*smoothstep(0.,.08,f)*smoothstep(.62,.35,f)*u_amount;vec2 p=uv;p.y=fract(p.y+k*(.35*H(vec2(s,9.))+.12*sin(t*9.)));float bl=floor(p.y*22.);p.x+=(H(vec2(bl,floor(t*14.)))-.5)*.22*k*step(.45,H(vec2(bl,s)));p.x+=sin(p.y*40.+t*20.)*.006*k;vec4 b=C(p);b.r=C(p+vec2(.022*k+.002*u_amount,0)).r;b.b=C(p-vec2(.022*k+.002*u_amount,0)).b;float n=H(floor(uv*vec2(420.,240.))+floor(t*30.));b.rgb=mix(b.rgb,vec3(n),k*.35+.05*u_amount);b.rgb*=1.-.6*k*smoothstep(.02,0.,abs(p.y-.01));return b;}"
+}

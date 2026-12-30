@@ -1,0 +1,30 @@
+{
+  "name": "Holographic Foil",
+  "category": "Trending",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "params": [
+    [
+      "amount",
+      "Amount",
+      0,
+      1,
+      0.6
+    ],
+    [
+      "scale",
+      "Pattern size",
+      0.5,
+      6,
+      2
+    ],
+    [
+      "speed",
+      "Speed",
+      0,
+      3,
+      0.6
+    ]
+  ],
+  "glsl": "vec4 C(vec2 q){return T(clamp(q,.0005,.9995));}\nvec4 fx(vec2 uv){vec4 b=C(uv);vec2 q=uv*vec2(asp,1.);float y=L(b.rgb);float f=dot(q,vec2(.8,.6))*u_scale+N(q*3.*u_scale)*.7+y*1.1-time*u_speed*.3;vec3 r=.5+.5*cos(6.28318*(f+vec3(0.,.33,.67)));float l=pow(.5+.5*sin(dot(q,vec2(.8,.6))*16.+time*u_speed*1.4),7.);float gl=step(.988,H(floor(uv*res/S/3.)))*(.5+.5*sin(time*4.*u_speed+H(floor(uv*res/S/3.)+7.)*40.));vec3 c=1.-(1.-b.rgb)*(1.-r*(.22+.4*y)*u_amount);c+=(l*.14+gl*.55)*u_amount*(.35+y);return vec4(c,b.a);}"
+}

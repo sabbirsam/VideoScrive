@@ -1,0 +1,14 @@
+{
+  "name": "Rain City",
+  "category": "Cinematic",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "props": {
+    "temperature": -0.18,
+    "tint": -0.12,
+    "contrast": 0.2,
+    "exposure": -0.12,
+    "saturation": -0.12,
+    "vignette": 0.25
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "Porcelain",
+  "category": "Beauty",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "params": [
+    [
+      "amount",
+      "Amount",
+      0,
+      1,
+      0.6
+    ]
+  ],
+  "glsl": "vec4 C(vec2 q){return T(clamp(q,.0005,.9995));}\nfloat skin(vec3 c){float cb=.5-.1687*c.r-.3313*c.g+.5*c.b,cr=.5+.5*c.r-.4187*c.g-.0813*c.b;float d=length((vec2(cb,cr)-vec2(.425,.585))/vec2(.085,.07));return smoothstep(1.35,.75,d)*smoothstep(.05,.16,L(c));}\nvec3 soft(vec2 uv,float r,float keep){vec3 c=C(uv).rgb,s=c;float w=1.;for(int i=0;i<56;i++){float f=float(i)+.5,a=f*2.39996,k=sqrt(f/56.);vec3 q=C(uv+vec2(cos(a),sin(a))*k*r*S/res).rgb;vec3 d=q-c;float g=exp(-k*k*1.5)*exp(-dot(d,d)*keep);s+=q*g;w+=g;}return s/w;}\nvec4 fx(vec2 uv){vec4 b=C(uv);vec3 s=soft(uv,18.,45.);float m=skin(s);vec3 c=mix(b.rgb,s,.85);c=mix(vec3(L(c)),c,.72);c=pow(c,vec3(.8))*vec3(1.,.99,1.02);return vec4(mix(b.rgb,c,m*u_amount),b.a);}"
+}

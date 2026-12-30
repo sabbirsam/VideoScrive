@@ -1,0 +1,39 @@
+# Builds the Windows installer when a version tag is pushed (for example v0.3.0) and publishes a GitHub release
+# with VideoScrive-Setup-<version>.exe and latest.json (its sha256). Installed copies of VideoScrive check the newest
+# release, compare its version with their own, and offer the update.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # The tag is the version: v0.3.0 builds VideoScrive 0.3.0.
+      - name: Set the version from the tag
+        shell: pwsh
+        run: npm version ($env:GITHUB_REF_NAME -replace '^v','') --no-git-tag-version --allow-same-version
+
+      - name: Build the installer and latest.json
+        run: npx electron-builder --win nsis --publish never && node tools/make-latest.mjs "${{ github.ref_name }}"
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/VideoScrive-Setup-*.exe
+            dist/latest.json
+          generate_release_notes: true

@@ -1,5 +1,5 @@
 // Frame-by-frame export and still pictures, using exact frames decoded by FFmpeg.
-import { endOf, previousClip, projectDuration, expand, PROPS } from '../core/model.js';
+import { endOf, leadOf, tailOf, projectDuration, expand, PROPS } from '../core/model.js';
 import { History } from '../core/commands.js';
 import { Engine, loadLuts } from './engine.js';
 import { picture } from './player.js';
@@ -8,9 +8,9 @@ const even = (x) => Math.max(2, Math.round(x / 2) * 2);
 
 class FrameSource {
   constructor(p, fps, W, H) { this.p = expand(p); this.fps = fps; this.W = W; this.H = H; this.open = new Map(); }
-  tail(c) { const n = this.p.clips.find((x) => x.transition && x.trackId === c.trackId && previousClip(this.p, x) === c); return n ? n.transition.duration : 0; }
+  tail(c) { return tailOf(this.p, c); }
   // Clips that need a decoded frame at time t.
-  needed(t) { const vis = new Set(this.p.tracks.filter((k) => k.type === 'video' && !k.hidden).map((k) => k.id)); return this.p.clips.filter((c) => c.type === 'media' && !c.disabled && vis.has(c.trackId) && t >= c.start - 1e-6 && t < endOf(c) + this.tail(c) - 1e-6); }
+  needed(t) { const vis = new Set(this.p.tracks.filter((k) => k.type === 'video' && !k.hidden).map((k) => k.id)); return this.p.clips.filter((c) => c.type === 'media' && !c.disabled && vis.has(c.trackId) && t >= c.start - leadOf(this.p, c) - 1e-6 && t < endOf(c) + this.tail(c) - 1e-6); }
   async load(t) {
     const need = this.needed(t), ids = new Set(need.map((c) => c.id));
     for (const [id, d] of this.open) if (!ids.has(id)) { this.open.delete(id); if (d.id) host.call('dec:close', d.id); }
@@ -21,10 +21,12 @@ class FrameSource {
         if (m.kind === 'image') d = { frame: await picture(m.path).promise };
         else {
           const top = Math.max(c.props.scale ?? PROPS.scale[0], ...(c.keyframes.scale || []).map((k) => k.v), 0.05), k = Math.min(1, (Math.min(this.W / m.width, this.H / m.height) * top)), width = even(m.width * k), height = even(m.height * k), lt = t - c.start;
-          d = { id: await host.call('dec:open', { file: m.path, start: c.in + lt * c.speed, speed: c.speed, fps: this.fps, width, height, compact: true, duration: c.duration - lt + this.tail(c) }), width, height, n: 0 };
+          d = { id: await host.call('dec:open', { file: m.path, start: Math.max(0, c.in + lt * c.speed), speed: c.speed, fps: this.fps, width, height, compact: true, duration: c.duration - lt + this.tail(c) }), width, height, n: 0 };
         }
         this.open.set(c.id, d);
       }
+      // A transition that begins before the file's first picture holds that picture until its time comes.
+      if (d.id && d.frame && c.in + (t - c.start) * c.speed < -1e-6) return;
       // The next frame is fetched while this one is being drawn.
       if (d.id) { const got = await (d.next || host.call('dec:read', d.id)); d.next = host.call('dec:read', d.id); d.next.catch(() => {}); if (got) d.frame = { [got.length === d.width * d.height * 1.5 ? 'nv12' : 'data']: got, width: d.width, height: d.height, key: ++d.n }; }
     }));

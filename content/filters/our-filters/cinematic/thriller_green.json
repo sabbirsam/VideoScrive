@@ -1,0 +1,12 @@
+{
+  "name": "Thriller Green",
+  "category": "Cinematic",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "props": {
+    "tint": -0.3,
+    "contrast": 0.22,
+    "exposure": -0.12,
+    "saturation": -0.22
+  }
+}

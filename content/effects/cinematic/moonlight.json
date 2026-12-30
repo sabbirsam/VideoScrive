@@ -1,0 +1,23 @@
+{
+  "name": "Moonlight",
+  "category": "Cinematic",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "params": [
+    [
+      "amount",
+      "Amount",
+      0,
+      1,
+      0.8
+    ],
+    [
+      "lights",
+      "Keep lights warm",
+      0,
+      1,
+      0.7
+    ]
+  ],
+  "glsl": "vec4 C(vec2 q){return T(clamp(q,.0005,.9995));}\nvec3 bl(vec2 uv,float r,float th){vec3 s=vec3(0);for(int i=0;i<56;i++){float f=float(i)+.5,a=f*2.39996,k=sqrt(f/56.);vec3 q=C(uv+vec2(cos(a),sin(a))*k*r*S/res).rgb;s+=q*smoothstep(th,min(th+.35,1.01),L(q)+.001);}return s/56.;}\nvec4 fx(vec2 uv){vec4 b=C(uv);float y=L(b.rgb);vec3 c=mix(vec3(y),b.rgb,.35)*vec3(.42,.6,1.)*.62;c=pow(c,vec3(1.22));c+=vec3(.0,.012,.035);float hot=smoothstep(.72,.97,y)*smoothstep(-.02,.12,b.r-b.b);c=mix(c,b.rgb*vec3(1.05,.8,.5),hot*u_lights);c+=bl(uv,40.,.72)*vec3(.35,.5,.85)*.35;c*=1.-.55*dot(uv-.5,uv-.5);return vec4(mix(b.rgb,c,u_amount),b.a);}"
+}

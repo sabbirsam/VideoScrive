@@ -1,0 +1,13 @@
+{
+  "name": "Matcha",
+  "category": "Trending",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "props": {
+    "tint": -0.18,
+    "temperature": 0.08,
+    "contrast": -0.1,
+    "shadows": 0.14,
+    "saturation": -0.1
+  }
+}

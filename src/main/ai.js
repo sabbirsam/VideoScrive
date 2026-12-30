@@ -4,12 +4,13 @@
 //   {role:'tool', results:[{id,name,text,image,isError}]}
 import Anthropic from '@anthropic-ai/sdk';
 import { KeyPool, classify } from './keypool.js';
+import { MODELS, chatModels } from './models.js';
 
 export const PRESETS = {
   anthropic: { name: 'Anthropic (Claude)', kind: 'anthropic', model: 'claude-opus-5-6' },
   openai: { name: 'OpenAI', baseURL: 'https://api.openai.com/v1' },
   gemini: { name: 'Google Gemini', baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai' },
-  openrouter: { name: 'OpenRouter', baseURL: 'https://openrouter.ai/api/v1' },
+  openrouter: { name: 'OpenRouter', baseURL: 'https://openrouter.ai/api/v1', openList: true },
   groq: { name: 'Groq', baseURL: 'https://api.groq.com/openai/v1' },
   deepseek: { name: 'DeepSeek', baseURL: 'https://api.deepseek.com/v1' },
   mistral: { name: 'Mistral', baseURL: 'https://api.mistral.ai/v1' },
@@ -19,6 +20,10 @@ export const PRESETS = {
   lmstudio: { name: 'LM Studio (this PC)', baseURL: 'http://127.0.0.1:1234/v1', keyless: true },
   custom: { name: 'Custom (OpenAI-compatible)', baseURL: '' },
 };
+// Ready to use as soon as a key is there. Local ones stay empty: what runs there depends on what was downloaded.
+for (const [id, p] of Object.entries(PRESETS)) if (!p.model && !p.keyless && MODELS[id]) p.model = id === 'gemini' ? 'gemini-3.8-flash' : MODELS[id][0];
+// A key is either a pasted one or a browser sign-in, whose settings the SDK reads and renews.
+const claude = (p, key, o) => new Anthropic({ ...(key.config ? { config: key.config } : { apiKey: key.value }), ...(p.baseURL && { baseURL: p.baseURL }), ...o });
 
 const pool = new KeyPool();
 export const keyStatus = (id) => pool.status(id);
@@ -61,7 +66,7 @@ export function toOpenAI(system, messages, provider, model) {
 }
 
 async function callAnthropic({ p, key, model, system, messages, tools, signal, onText, retries }) {
-  const client = new Anthropic({ apiKey: key.value, maxRetries: retries, ...(p.baseURL && { baseURL: p.baseURL }) });
+  const client = claude(p, key, { maxRetries: retries });
   const body = { model, max_tokens: 32000, system, cache_control: { type: 'ephemeral' }, tools: tools.map((t) => ({ name: t.name, description: t.description, input_schema: t.schema })), messages: toAnthropic(messages, model, key.id) };
   if (/^claude-(opus-4-[678]|sonnet-4-6)/.test(model)) body.thinking = { type: 'adaptive' };
   // If a safety check declines a request, let the API retry it on another Claude model.
@@ -137,13 +142,19 @@ export async function chat({ providers, active, mode, crossProvider, stickyKey, 
   throw new Error(wait === Infinity ? 'Every key was rejected. Check them in AI settings.' : `Every key is resting after hitting a limit. The next one is ready at ${new Date(wait).toLocaleTimeString()}.`);
 }
 
+// The provider's own list. Any working key will do, so one bad or resting key does not stop it.
 export async function listModels(p) {
-  const key = p.keys[0]?.value || '';
-  if (!key && !p.keyless) throw new Error('Add a key first');
-  if (p.kind === 'anthropic') { const ids = []; for await (const m of new Anthropic({ apiKey: key, ...(p.baseURL && { baseURL: p.baseURL }) }).models.list()) ids.push(m.id); return ids; }
-  const res = await fetch(p.baseURL.replace(/\/+$/, '') + '/models', { headers: key ? { authorization: `Bearer ${key}` } : {} });
-  if (!res.ok) throw await httpError(res);
-  const j = await res.json();
-  return (j.data || j.models || j).map((m) => (m.id || m.name).replace(/^models\//, '')).sort();
+  if (!p.keys.length && !p.keyless && !p.openList) throw new Error('Add a key or sign in first. The models already in the list can be chosen without one.');
+  let last;
+  for (const key of p.keys.length ? p.keys : [{ value: '' }]) {
+    try {
+      if (p.kind === 'anthropic') { const ids = []; for await (const m of claude(p, key).models.list()) ids.push({ id: m.id }); return chatModels(ids); }
+      const res = await fetch(p.baseURL.replace(/\/+$/, '') + '/models', { headers: key.value ? { authorization: `Bearer ${key.value}` } : {} });
+      if (!res.ok) throw await httpError(res);
+      const j = await res.json();
+      return chatModels(j.data || j.models || j);
+    } catch (e) { last = e; }
+  }
+  throw last;
 }
 export { classify };

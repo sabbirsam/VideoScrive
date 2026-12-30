@@ -15,7 +15,7 @@ Made from the user's 12 screenshots of Filmora 16.2.1. "Have" means it is in the
 | Multicam editing | Not built |
 | Picking one of several sound tracks inside one file | Not built; the first is used |
 | HDR and wide colour export | The picture engine works in standard colour |
-| Thousands of templates, titles and stickers | Filmora's come from its own servers. Ours are a small set of our own |
+| Thousands of templates, titles and stickers | Filmora's come from its own servers. Ours: 40 templates, about 60 text styles, emoji and shapes. Animated (Lottie) stickers are not built yet |
 
 ## Simpler than Filmora
 
@@ -42,3 +42,14 @@ Made from the user's 12 screenshots of Filmora 16.2.1. "Have" means it is in the
 ## A guess to confirm
 
 The wand icon on Filmora's track heads: we made it switch off the effects on that track. The screenshots do not show what it does.
+
+## Added in the enhancement round (2026-12-24)
+
+See `PROGRESS.md`, "Enhancement round", and `..\Filmora-Study\VideoScrive-enhancement.md`.
+
+- Content packs (free and our own, nothing from Filmora): 497 more transitions, 19 font families, 17 LUTs, 12 reverb rooms, 24 sound effects, 6 music loops.
+- 44 more effects (113 in all), 12 per-letter text animations, 41 text styles, 32 more templates.
+- Auto reframe to 9:16, 1:1, 4:5 and others, following faces. Batch export.
+- Hide a marked area with blur, mosaic, a coloured mosaic or a solid box, for a time range, following the subject until it leaves. Also for the AI and MCP (`censor_area`).
+
+Still missing from the plan: Lottie stickers, multicam, choosing one of several sound tracks, cursor effects for screen recordings, a 10-band EQ, ONNX AI models (better background removal, click-to-select objects, smooth slow motion, upscaling, speech clean-up), auto-update.

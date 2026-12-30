@@ -1,0 +1,12 @@
+{
+  "name": "Nordic Drama",
+  "category": "Cinematic",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "props": {
+    "temperature": -0.45,
+    "saturation": -0.3,
+    "contrast": 0.1,
+    "shadows": 0.08
+  }
+}

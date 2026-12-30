@@ -1,0 +1,13 @@
+{
+  "name": "Studio Portrait",
+  "category": "Beauty",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "props": {
+    "contrast": 0.08,
+    "shadows": 0.1,
+    "highlights": -0.12,
+    "vibrance": 0.1,
+    "sharpen": 0.15
+  }
+}

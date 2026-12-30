@@ -1,0 +1,13 @@
+{
+  "name": "Clean Look",
+  "category": "Trending",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "props": {
+    "exposure": 0.1,
+    "contrast": -0.08,
+    "temperature": 0.08,
+    "saturation": -0.08,
+    "highlights": -0.1
+  }
+}

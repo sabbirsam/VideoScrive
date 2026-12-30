@@ -1,0 +1,13 @@
+{
+  "name": "Pop Food",
+  "category": "Trending",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "props": {
+    "saturation": 0.22,
+    "vibrance": 0.25,
+    "temperature": 0.1,
+    "contrast": 0.12,
+    "exposure": 0.05
+  }
+}

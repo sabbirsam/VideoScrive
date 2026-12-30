@@ -1,0 +1,12 @@
+{
+  "name": "Duotone",
+  "category": "My effects",
+  "author": "VideoScrive",
+  "license": "CC0-1.0",
+  "params": [
+    { "key": "amount", "label": "Amount", "min": 0, "max": 1, "def": 1 },
+    { "key": "shadowHue", "label": "Shadow hue", "min": 0, "max": 1, "def": 0.62 },
+    { "key": "lightHue", "label": "Light hue", "min": 0, "max": 1, "def": 0.08 }
+  ],
+  "glsl": "vec3 hue(float h){return clamp(abs(fract(h+vec3(0.,.667,.333))*6.-3.)-1.,0.,1.);}\nvec4 fx(vec2 uv){vec4 c=T(uv);float l=smoothstep(.05,.95,L(c.rgb));vec3 d=mix(hue(u_shadowHue)*.25,mix(hue(u_lightHue),vec3(1.),.35),l);c.rgb=mix(c.rgb,d,u_amount);return c;}"
+}

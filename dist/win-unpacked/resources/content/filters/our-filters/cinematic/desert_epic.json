@@ -1,0 +1,12 @@
+{
+  "name": "Desert Epic",
+  "category": "Cinematic",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "props": {
+    "temperature": 0.36,
+    "contrast": 0.16,
+    "saturation": -0.08,
+    "highlights": -0.18
+  }
+}

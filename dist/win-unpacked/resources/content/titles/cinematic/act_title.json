@@ -1,0 +1,16 @@
+{
+  "name": "Act Title",
+  "category": "Cinematic",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "style": {
+    "font": "Playfair Display",
+    "size": 120,
+    "bold": false,
+    "italic": true,
+    "color": "#f0dfbd",
+    "shadow": 0.6,
+    "animIn": "blur_in",
+    "animDuration": 1.4
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "name": "Space Cold",
+  "category": "Cinematic",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "props": {
+    "temperature": -0.8,
+    "contrast": 0.26,
+    "saturation": -0.2,
+    "blacks": -0.1
+  }
+}

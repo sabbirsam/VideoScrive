@@ -1,0 +1,17 @@
+{
+  "name": "Big Hook",
+  "category": "Trending",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "style": {
+    "font": "Archivo Black",
+    "size": 130,
+    "bold": false,
+    "color": "#ffffff",
+    "stroke": "#000000",
+    "strokeWidth": 9,
+    "highlight": "#b6ff3b",
+    "animIn": "karaoke",
+    "animOut": "none"
+  }
+}

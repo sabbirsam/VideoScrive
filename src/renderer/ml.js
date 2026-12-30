@@ -35,3 +35,27 @@ export async function hideFaces(o) {
   };
   const out = await rebuild({ ...o, work }); if (!count) throw new Error('No face was found in this clip'); return { file: out, frames: count };
 }
+
+// Where the faces are over time, for auto reframe: [{ t, x, y }] in 0..1 of the source picture, t in seconds of the file.
+// With boxes: true each entry is { t, faces: [{ x, y, w, h }] } (0..1), for following one chosen person.
+export async function faceCenters({ m, start, duration, fps = 4, job, onProgress, boxes = false }) {
+  const net = await faces(), W = 320, H = Math.max(2, Math.round((320 * m.height) / m.width / 2) * 2), total = Math.max(1, Math.floor(duration * fps)), out = [];
+  const id = await host.call('dec:open', { file: m.path, start, speed: 1, fps, width: W, height: H, duration }), canvas = new OffscreenCanvas(W, H), g = canvas.getContext('2d', { willReadFrequently: true });
+  try {
+    for (let i = 0; i < total; i++) {
+      if (job?.cancelled) throw new Error('Stopped'); const d = await host.call('dec:read', id); if (!d) break;
+      g.putImageData(new ImageData(new Uint8ClampedArray(d.buffer, d.byteOffset, d.byteLength).slice(), W, H), 0, 0);
+      const f = net.detectForVideo(canvas, ++stamp * 34).detections.map((x) => x.boundingBox), area = f.reduce((s, b) => s + b.width * b.height, 0);
+      if (boxes) out.push({ t: start + i / fps, faces: f.map((q) => ({ x: (q.originX + q.width / 2) / W, y: (q.originY + q.height / 2) / H, w: q.width / W, h: q.height / H })) });
+      else if (area) out.push({ t: start + i / fps, x: f.reduce((s, b) => s + (b.originX + b.width / 2) * b.width * b.height, 0) / area / W, y: f.reduce((s, b) => s + (b.originY + b.height / 2) * b.width * b.height, 0) / area / H });
+      onProgress?.((i + 1) / total);
+    }
+  } finally { host.call('dec:close', id); }
+  return out;
+}
+
+// Faces in one picture, in its pixels: [{ x, y, w, h, score }].
+export async function detectFaces(canvas) { const net = await faces(); return net.detectForVideo(canvas, ++stamp * 34).detections.map((d) => ({ x: d.boundingBox.originX, y: d.boundingBox.originY, w: d.boundingBox.width, h: d.boundingBox.height, score: d.categories?.[0]?.score ?? 1 })); }
+
+// For the AI model features (feat-ai.js): the same frame-by-frame rebuild.
+export { rebuild as rebuildFrames };

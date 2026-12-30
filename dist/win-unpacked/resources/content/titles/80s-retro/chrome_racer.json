@@ -1,0 +1,20 @@
+{
+  "name": "Chrome Racer",
+  "category": "80s Retro",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "style": {
+    "font": "Righteous",
+    "size": 160,
+    "bold": false,
+    "italic": true,
+    "color": "#dff6ff",
+    "stroke": "#27156b",
+    "strokeWidth": 5,
+    "depth": 12,
+    "depthColor": "#ff2f92",
+    "letterSpacing": 4,
+    "animIn": "slide_right",
+    "animOut": "slide_left"
+  }
+}

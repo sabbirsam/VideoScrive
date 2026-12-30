@@ -1,0 +1,12 @@
+{
+  "name": "Rose Petal",
+  "category": "Beauty",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "props": {
+    "tint": 0.4,
+    "temperature": 0.06,
+    "contrast": -0.1,
+    "shadows": 0.12
+  }
+}

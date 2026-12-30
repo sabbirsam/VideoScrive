@@ -1,0 +1,13 @@
+{
+  "name": "Faded Cassette",
+  "category": "80s Retro",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "props": {
+    "saturation": -0.28,
+    "contrast": -0.2,
+    "shadows": 0.28,
+    "temperature": 0.14,
+    "vignette": 0.2
+  }
+}

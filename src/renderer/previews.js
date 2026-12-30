@@ -1,7 +1,7 @@
 // Library pictures: each one is the real effect, look, transition or template drawn on our own sample scenes.
 import { createProject, newClip } from '../core/model.js';
 import { History } from '../core/commands.js';
-import { Engine } from './engine.js';
+import { Engine, loadLuts } from './engine.js';
 
 const W = 208, H = 117, done = new Map(), queue = []; let engine, scenes, busy;
 function draw() {
@@ -17,13 +17,26 @@ function project(kind, id, spec) {
   const p = createProject({ width: W, height: H }); p.media = ['a', 'b'].map((k) => ({ id: k, kind: 'image', width: W, height: H }));
   const c = newClip(p, { trackId: 't1', mediaId: 'a', start: 0, duration: 2 }); p.clips.push(c);
   if (kind === 'move') { const g = new History({ ...p, nextId: 50 }); g.run(spec.command, { clipIds: [c.id], ...spec.args }); return [g.project, spec.at]; }
-  if (kind === 'effect') c.effects.push({ id: 'e', type: id, enabled: true, params: {} }); if (kind === 'look') c.props = { ...spec };
+  if (kind === 'effect') c.effects.push({ id: 'e', type: id, enabled: true, params: {} }); if (kind === 'look') c.props = { ...spec }; if (kind === 'lut') c.lut = { path: spec.file, name: spec.name, amount: 1 };
   if (kind === 'transition') { p.clips.push(newClip(p, { trackId: 't1', mediaId: 'b', start: 2, duration: 2, transition: { type: id, duration: 1 } })); return [p, /flash|fade_/.test(id) ? 2.22 : 2.45]; }
   return [p, 1.3];
 }
-function next() {
-  const j = queue.shift(); if (!j) { busy = false; return; }
-  if (j.canvas.isConnected) { try { if (!done.has(j.key)) { scenes ||= draw(); engine ||= new Engine(new OffscreenCanvas(W, H), W, H); const [p, t] = project(j.kind, j.id, j.spec); engine.sweep(new Set()); engine.render(p, t, (c, m) => ({ image: scenes[m.id], width: W, height: H, key: m.id })); const c = new OffscreenCanvas(W, H); c.getContext('2d').drawImage(engine.canvas, 0, 0); done.set(j.key, c); } j.canvas.getContext('2d').drawImage(done.get(j.key), 0, 0); } catch (e) { console.warn(`Preview of ${j.id} failed: ${e.message}`); } }
-  if (queue.length % 4) next(); else requestAnimationFrame(next);
+// Previews can be drawn on the user's own footage: two frames of a clip become scenes a and b.
+let srcKey = 'sample';
+const cover = (bm) => { const c = new OffscreenCanvas(W, H), g = c.getContext('2d'), k = Math.max(W / bm.width, H / bm.height), w = bm.width * k, h = bm.height * k; g.drawImage(bm, (W - w) / 2, (H - h) / 2, w, h); return c; };
+export const previewSource = () => srcKey;
+export async function setPreviewFrames(key, blobs) {
+  if (key === srcKey) return false;
+  const next = blobs ? await Promise.all(blobs.map((b) => createImageBitmap(b))) : null;
+  srcKey = key; done.clear(); scenes = next ? { a: cover(next[0]), b: cover(next[1] || next[0]) } : null; return true;
 }
-export function preview(kind, id, spec) { const canvas = document.createElement('canvas'), key = kind + id; canvas.width = W; canvas.height = H; if (done.has(key)) canvas.getContext('2d').drawImage(done.get(key), 0, 0); else { queue.push({ kind, id, spec, key, canvas }); if (!busy) { busy = true; requestAnimationFrame(next); } } return canvas; }
+// Pictures are drawn a few at a time within a small time budget per frame, so the editor never stutters while
+// the library fills in (there can be hundreds when the previews switch to your own footage).
+let budget = 0;
+function next() {
+  if (!budget) budget = performance.now() + 6;
+  const j = queue.shift(); if (!j) { busy = false; budget = 0; return; }
+  if (j.canvas.isConnected) { try { if (!done.has(j.key)) { scenes ||= draw(); engine ||= new Engine(new OffscreenCanvas(W, H), W, H); const [p, t] = project(j.kind, j.id, j.spec); engine.sweep(new Set()); engine.render(p, t, (c, m) => ({ image: scenes[m.id], width: W, height: H, key: srcKey + m.id })); const c = new OffscreenCanvas(W, H); c.getContext('2d').drawImage(engine.canvas, 0, 0); done.set(j.key, c); } j.canvas.getContext('2d').drawImage(done.get(j.key), 0, 0); } catch (e) { console.warn(`Preview of ${j.id} failed: ${e.message}`); } }
+  if (performance.now() < budget) next(); else { budget = 0; requestAnimationFrame(next); }
+}
+export function preview(kind, id, spec) { const canvas = document.createElement('canvas'), key = kind + id; canvas.width = W; canvas.height = H; if (done.has(key)) canvas.getContext('2d').drawImage(done.get(key), 0, 0); else { const go = () => { queue.push({ kind, id, spec, key, canvas }); if (!busy) { busy = true; requestAnimationFrame(next); } }; if (kind === 'lut') loadLuts({ clips: [{ lut: { path: spec.file } }] }).then(go, () => {}); else go(); } return canvas; }

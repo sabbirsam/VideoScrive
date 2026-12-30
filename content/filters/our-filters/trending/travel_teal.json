@@ -1,0 +1,12 @@
+{
+  "name": "Travel Teal",
+  "category": "Trending",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "props": {
+    "temperature": -0.1,
+    "tint": -0.08,
+    "vibrance": 0.4,
+    "contrast": 0.12
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "name": "Glass Prism",
+  "category": "Trending",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "params": [
+    [
+      "amount",
+      "Amount",
+      0,
+      1,
+      0.6
+    ],
+    [
+      "sides",
+      "Sides",
+      3,
+      8,
+      5
+    ],
+    [
+      "size",
+      "Clear middle",
+      0.1,
+      0.6,
+      0.3
+    ],
+    [
+      "speed",
+      "Turn",
+      0,
+      2,
+      0.2
+    ]
+  ],
+  "glsl": "vec4 C(vec2 q){return T(clamp(q,.0005,.9995));}\nvec4 fx(vec2 uv){vec2 q=(uv-.5)*vec2(asp,1.);vec2 r=R(time*u_speed)*q;float n=floor(u_sides+.5),st=6.28318/n;float an=atan(r.y,r.x),k=floor(an/st+.5)*st;float d=dot(r,vec2(cos(k),sin(k)));float m=smoothstep(u_size,u_size+.012,d);vec2 dir=R(-time*u_speed)*vec2(cos(k),sin(k));vec2 o=dir/vec2(asp,1.)*.24*u_amount;vec4 b=C(uv);vec3 c=vec3(0);for(int i=0;i<8;i++){float w=float(i)/7.;vec2 p=uv-o*(1.+w*.22);vec3 t=C(p).rgb;c+=t*vec3(smoothstep(.65,0.,w),1.-abs(w-.5)*1.7,smoothstep(.35,1.,w));}c/=vec3(2.6,4.4,2.6);c=mix(c,b.rgb,.22);float e=smoothstep(.01,0.,abs(d-u_size-.006));return vec4(mix(b.rgb,c+.05,m)+e*.28*u_amount,b.a);}"
+}

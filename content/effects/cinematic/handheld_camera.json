@@ -1,0 +1,23 @@
+{
+  "name": "Handheld Camera",
+  "category": "Cinematic",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "params": [
+    [
+      "amount",
+      "Amount",
+      0,
+      1,
+      0.5
+    ],
+    [
+      "speed",
+      "Speed",
+      0,
+      3,
+      1
+    ]
+  ],
+  "glsl": "vec4 C(vec2 q){return T(clamp(q,.0005,.9995));}\nfloat n1(float t,float s){return (N(vec2(t,s))-.5)*1.2+(N(vec2(t*2.3,s+7.))-.5)*.45;}vec4 fx(vec2 uv){float t=time*u_speed*.9;vec2 m=vec2(n1(t,1.),n1(t,21.))*.035*u_amount;float r=n1(t*.7,41.)*.022*u_amount,z=1.-.075*u_amount+n1(t*.4,61.)*.01*u_amount;vec2 q=(uv-.5)*vec2(asp,1.);q=R(r)*q*z;return C(q/vec2(asp,1.)+.5+m*.8);}"
+}

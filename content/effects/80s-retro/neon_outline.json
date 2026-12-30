@@ -1,0 +1,30 @@
+{
+  "name": "Neon Outline",
+  "category": "80s Retro",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "params": [
+    [
+      "amount",
+      "Amount",
+      0,
+      1,
+      0.9
+    ],
+    [
+      "darken",
+      "Darken picture",
+      0,
+      1,
+      0.65
+    ],
+    [
+      "width",
+      "Glow",
+      1,
+      12,
+      5
+    ]
+  ],
+  "glsl": "vec4 C(vec2 q){return T(clamp(q,.0005,.9995));}\nfloat ed(vec2 p){vec2 e=1.6*S/res;float a=L(C(p+vec2(e.x,0)).rgb)-L(C(p-vec2(e.x,0)).rgb),b=L(C(p+vec2(0,e.y)).rgb)-L(C(p-vec2(0,e.y)).rgb);return smoothstep(.07,.3,length(vec2(a,b)));}vec4 fx(vec2 uv){vec4 b=C(uv);float g=0.;for(int i=0;i<28;i++){float f=float(i)+.5,a=f*2.39996,k=sqrt(f/28.);g+=ed(uv+vec2(cos(a),sin(a))*k*u_width*3.*S/res)*(1.-k*.7);}g/=16.;float k=.5+.5*sin(uv.x*3.+uv.y*4.-time*1.2);vec3 n=mix(vec3(1.,.12,.66),vec3(.05,.85,1.),k);float l=ed(uv);vec3 c=b.rgb*(1.-u_darken*u_amount)+(n*g*1.5+mix(n,vec3(1),.55)*l)*u_amount;return vec4(c,b.a);}"
+}

@@ -1,0 +1,12 @@
+{
+  "name": "Brown Sugar",
+  "category": "Trending",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "props": {
+    "temperature": 0.28,
+    "saturation": -0.24,
+    "contrast": 0.08,
+    "shadows": 0.1
+  }
+}

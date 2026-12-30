@@ -1,0 +1,17 @@
+{
+  "name": "Pixel Chat",
+  "category": "Trending",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "style": {
+    "font": "Press Start 2P",
+    "size": 46,
+    "bold": false,
+    "color": "#1b1b1b",
+    "background": "#ffffff",
+    "radius": 6,
+    "shadow": 0.3,
+    "animIn": "typewriter",
+    "animDuration": 1
+  }
+}

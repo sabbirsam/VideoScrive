@@ -1,0 +1,23 @@
+{
+  "name": "Speed Lines",
+  "category": "Trending",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "params": [
+    [
+      "amount",
+      "Amount",
+      0,
+      1,
+      0.7
+    ],
+    [
+      "focus",
+      "Clear middle",
+      0.1,
+      0.8,
+      0.42
+    ]
+  ],
+  "glsl": "vec4 C(vec2 q){return T(clamp(q,.0005,.9995));}\nvec4 fx(vec2 uv){vec4 b=C(uv);vec2 q=(uv-.5)*vec2(asp,1.);float r=length(q),a=atan(q.y,q.x)*30.,t=floor(time*14.);float n=N(vec2(a,t*7.3))*N(vec2(a*2.7+5.,t*3.1));n=mix(n,N(vec2((atan(q.y,q.x)+6.28318)*30.,t*7.3))*N(vec2((atan(q.y,q.x)+6.28318)*81.+5.,t*3.1)),smoothstep(-2.6,-3.14159,atan(q.y,q.x)));float k=smoothstep(.42,.6,n)*smoothstep(u_focus,u_focus+.45,r+n*.25);vec3 s=vec3(0);for(int i=0;i<16;i++)s+=C(uv-(uv-.5)*float(i)/15.*.12*u_amount*smoothstep(u_focus*.6,1.,r)).rgb;return vec4(mix(s/16.,vec3(1.),k*u_amount),b.a);}"
+}

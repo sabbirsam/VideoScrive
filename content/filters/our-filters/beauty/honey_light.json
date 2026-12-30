@@ -1,0 +1,12 @@
+{
+  "name": "Honey Light",
+  "category": "Beauty",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "props": {
+    "temperature": 0.26,
+    "exposure": 0.06,
+    "highlights": -0.18,
+    "vibrance": 0.15
+  }
+}

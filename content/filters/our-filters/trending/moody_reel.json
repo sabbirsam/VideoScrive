@@ -1,0 +1,13 @@
+{
+  "name": "Moody Reel",
+  "category": "Trending",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "props": {
+    "exposure": -0.12,
+    "contrast": 0.2,
+    "saturation": -0.15,
+    "temperature": 0.08,
+    "vignette": 0.25
+  }
+}

@@ -1,8 +1,9 @@
 // Every editing tool lives here once. Buttons, shortcuts and the AI all call the same commands.
-import { PROPS, BLENDS, EASES, VOICES, CHARACTERS, SOUND_CHANNELS, MASKS, SHAPES, TEXT_ANIMS, TEXT_DEFAULT, TEXT_TEMPLATES, MIN, uid, quant, endOf, clipsOn, find, newClip, valueAt, fitStart, previousClip, projectDuration } from './model.js';
+import { PROPS, BLENDS, EASES, VOICES, CHARACTERS, SOUND_CHANNELS, MASKS, SHAPES, TEXT_ANIMS, TEXT_DEFAULT, TEXT_TEMPLATES, MIN, uid, quant, endOf, clipsOn, find, newClip, valueAt, fitStart, previousClip, nextClip, emptyColumns, projectDuration } from './model.js';
 import { HUES, ZONES, WHEELS, CHANNELS, HUE_CURVES, SECTIONS } from './grade.js';
 import { ENTRANCES, LOOP_NAMES, MOVE_IN, BOUNCY, LOOPS, CAMERA, RAMPS } from './moves.js';
 import { effectById, transitionById, LOOKS, EFFECTS, TRANSITIONS } from './effects.js';
+import { EQ_PRESETS } from './audio.js';
 
 const str = (description, extra) => ({ type: 'string', description, ...extra });
 const num = (description, minimum, maximum) => ({ type: 'number', description, ...(minimum != null && { minimum }), ...(maximum != null && { maximum }) });
@@ -61,7 +62,9 @@ function pickTrack(p, type, start, dur, wanted) {
     if (t.type !== type) throw new Error(`Track ${wanted} holds ${t.type} clips, not ${type}`);
     return t;
   }
-  return p.tracks.find((t) => t.type === type && !t.locked && p.clips.every((c) => c.trackId !== t.id || start + dur <= c.start + 1e-4 || start >= endOf(c) - 1e-4)) || addTrack(p, type);
+  // A picture, title or shape goes above everything that shows at that time, so nothing covers it. When no track is free there, a new one is made on top.
+  const list = p.tracks.filter((t) => t.type === type), low = type === 'video' ? 1 + Math.max(-1, ...p.clips.filter((c) => c.start < start + dur - 1e-4 && endOf(c) > start + 1e-4).map((c) => list.findIndex((t) => t.id === c.trackId))) : 0;
+  return list.slice(low).find((t) => !t.locked && p.clips.every((c) => c.trackId !== t.id || start + dur <= c.start + 1e-4 || start >= endOf(c) - 1e-4)) || addTrack(p, type);
 }
 function addTrack(p, type) {
   const n = p.tracks.filter((t) => t.type === type).length + 1;
@@ -87,11 +90,14 @@ export function splitAt(p, c, t) {
   b.id = uid(p, 'c'); b.start = t; b.duration = c.duration - off; b.in = c.in + off * c.speed; b.fadeIn = 0; delete b.transition;
   b.keyframes = sliceKeys(c, off, c.duration);
   c.keyframes = sliceKeys(c, 0, off);
+  // Animated effect settings are cut at the same place, keeping their value at the cut.
+  const at = (ks, x) => { if (x <= ks[0].t) return ks[0].v; for (let i = 1; i < ks.length; i++) if (x <= ks[i].t) { const u = ks[i - 1], w = ks[i]; return u.v + (w.v - u.v) * ((x - u.t) / Math.max(1e-6, w.t - u.t)); } return ks[ks.length - 1].v; };
+  c.effects.forEach((e, i) => { const f = b.effects[i]; for (const [k, ks] of Object.entries(e.keys || {})) { if (!ks.length) continue; const v = at(ks, off); f.keys[k] = [{ t: 0, v }, ...ks.filter((q) => q.t > off).map((q) => ({ t: q.t - off, v: q.v }))]; e.keys[k] = [...ks.filter((q) => q.t < off), { t: off, v }]; } });
   if (c.text?.words) {
     b.text.words = c.text.words.filter((w) => w.start >= off).map((w) => ({ ...w, start: w.start - off, end: w.end - off }));
     c.text.words = c.text.words.filter((w) => w.start < off);
   }
-  c.duration = off; c.fadeOut = 0;
+  c.duration = off; c.fadeOut = 0; delete c.transitionOut;
   p.clips.push(b);
   return b;
 }
@@ -113,6 +119,9 @@ function rippleDelete(p, ranges) {
 }
 
 // ---- Project and tracks
+// Names the tools accept. Kept as one array each and refilled in place, so effects, filters and title styles from packs work at once.
+export const EFFECT_IDS = EFFECTS.map((e) => e.id), LOOK_IDS = Object.keys(LOOKS), TITLE_IDS = Object.keys(TEXT_TEMPLATES);
+export function refreshNames() { for (const [a, b] of [[EFFECT_IDS, EFFECTS.map((e) => e.id)], [LOOK_IDS, Object.keys(LOOKS)], [TITLE_IDS, Object.keys(TEXT_TEMPLATES)]]) { a.length = 0; a.push(...b); } }
 def('update_project', 'Change the project name, frame size, frame rate or background colour. Use 1920x1080 for 16:9, 1080x1920 for 9:16, 1080x1080 for 1:1.', { name: str('project name'), width: num('pixels', 16, 7680), height: num('pixels', 16, 7680), fps: num('frames per second', 1, 120), background: str('#rrggbb') }, [], (p, a) => {
   for (const k of ['width', 'height']) if (a[k]) a[k] = Math.round(a[k] / 2) * 2;
   Object.assign(p, a); return { width: p.width, height: p.height, fps: p.fps };
@@ -142,7 +151,7 @@ def('add_clip', 'Place imported media on the timeline. Leave out start to append
   const c = newClip(p, { trackId: t.id, mediaId: m.id, start, duration: dur, in: from });
   p.clips.push(c); return brief(c);
 });
-def('add_text', 'Add a title or text layer.', { ...TEXT_SCHEMA, start: num('timeline seconds', 0), duration: num('seconds', MIN), template: str('style preset', { enum: Object.keys(TEXT_TEMPLATES) }), x: num('horizontal offset, 0 = centre', -1, 1), y: num('vertical offset, 0 = centre, 0.35 = lower area', -1, 1), trackId: str('video track id') }, ['content', 'start'], (p, { start, duration = 4, template, x = 0, y = 0, trackId, ...text }) => {
+def('add_text', 'Add a title or text layer.', { ...TEXT_SCHEMA, start: num('timeline seconds', 0), duration: num('seconds', MIN), template: str('style preset', { enum: TITLE_IDS }), x: num('horizontal offset, 0 = centre', -1, 1), y: num('vertical offset, 0 = centre, 0.35 = lower area', -1, 1), trackId: str('video track id') }, ['content', 'start'], (p, { start, duration = 4, template, x = 0, y = 0, trackId, ...text }) => {
   const t = pickTrack(p, 'video', start, duration, trackId);
   const c = newClip(p, { type: 'text', trackId: t.id, start: fitStart(p, t.id, start, duration), duration: quant(p, duration), text: { ...TEXT_DEFAULT, ...TEXT_TEMPLATES[template], ...text }, props: { x, y } });
   p.clips.push(c); return brief(c);
@@ -159,7 +168,7 @@ def('add_adjustment', 'Add an adjustment layer. Effects and colour set on it cha
   const c = newClip(p, { type: 'adjust', trackId: t.id, start: quant(p, a.start), duration: quant(p, a.duration) });
   p.clips.push(c); return brief(c);
 });
-def('add_captions', 'Add timed captions as text clips. Give words with their own times to get karaoke highlighting.', { captions: list(obj({ start: num('seconds', 0), end: num('seconds', 0), text: str('caption'), words: list(obj({ start: num('seconds from the caption start', 0), end: num('seconds from the caption start', 0), text: str('word') }, ['start', 'end', 'text'])) }, ['start', 'end', 'text'])), template: str('style preset', { enum: Object.keys(TEXT_TEMPLATES) }), y: num('vertical offset, 0.38 = near the bottom', -1, 1) }, ['captions'], (p, a) => {
+def('add_captions', 'Add timed captions as text clips. Give words with their own times to get karaoke highlighting.', { captions: list(obj({ start: num('seconds', 0), end: num('seconds', 0), text: str('caption'), words: list(obj({ start: num('seconds from the caption start', 0), end: num('seconds from the caption start', 0), text: str('word') }, ['start', 'end', 'text'])) }, ['start', 'end', 'text'])), template: str('style preset', { enum: TITLE_IDS }), y: num('vertical offset, 0.38 = near the bottom', -1, 1) }, ['captions'], (p, a) => {
   const items = a.captions.filter((c) => c.end > c.start && c.text.trim()).sort((x, y) => x.start - y.start);
   if (!items.length) throw new Error('No usable captions');
   const t = addTrack(p, 'video'); t.name = 'Captions'; t.captions = true;
@@ -177,7 +186,7 @@ def('detach_audio', 'Separate the sound of a video clip onto its own audio track
   const c = clip(p, a.clipId), m = p.media.find((x) => x.id === c.mediaId);
   if (!m?.hasAudio || track(p, c.trackId).type !== 'video') throw new Error('That clip has no sound to detach');
   const t = pickTrack(p, 'audio', c.start, c.duration);
-  const b = newClip(p, { trackId: t.id, mediaId: m.id, start: c.start, duration: c.duration, in: c.in, speed: c.speed, fadeIn: c.fadeIn, fadeOut: c.fadeOut, eq: { ...c.eq }, denoise: c.denoise, voiceEnhance: c.voiceEnhance, ...(c.sound && { sound: { ...c.sound } }), props: { volume: c.props.volume ?? 1 } });
+  const b = newClip(p, { trackId: t.id, mediaId: m.id, start: c.start, duration: c.duration, in: c.in, speed: c.speed, fadeIn: c.fadeIn, fadeOut: c.fadeOut, eq: { ...c.eq }, ...(c.audioStream && { audioStream: c.audioStream }), denoise: c.denoise, voiceEnhance: c.voiceEnhance, ...(c.sound && { sound: { ...c.sound } }), props: { volume: c.props.volume ?? 1 } });
   if (c.keyframes.volume) b.keyframes.volume = structuredClone(c.keyframes.volume);
   c.muted = true; p.clips.push(b); return brief(b);
 });
@@ -220,13 +229,32 @@ def('trim_clip', 'Set where a clip starts or ends on the timeline, keeping the p
   }
   return brief(c);
 });
-def('split_clip', 'Cut a clip in two at a timeline time. Leave out clipId to cut every clip under that time.', { time: num('timeline seconds', 0), clipId }, ['time'], (p, a) => {
-  const pool = a.clipId ? [clip(p, a.clipId)] : p.clips.filter((c) => !track(p, c.trackId).locked && c.start < a.time && endOf(c) > a.time);
+def('split_clip', 'Cut a clip in two at a timeline time. Leave out clipId to cut every clip under that time.', { time: num('timeline seconds', 0), clipId, clipIds: list(str('clip id'), 'cut only these clips') }, ['time'], (p, a) => {
+  const pool = a.clipIds?.length ? a.clipIds.map((id) => clip(p, id)) : a.clipId ? [clip(p, a.clipId)] : p.clips.filter((c) => !track(p, c.trackId).locked && c.start < a.time && endOf(c) > a.time);
   const made = pool.map((c) => splitAt(p, c, a.time)).filter(Boolean);
   if (!made.length) throw new Error('No clip can be split at that time');
+  // Linked clips stay linked on each side of the cut, but the two sides come apart, so one part can be deleted alone.
+  for (const g of new Set(made.map((c) => c.group).filter(Boolean))) {
+    const all = p.clips.filter((c) => c.group === g), at = made.find((c) => c.group === g).start, right = all.filter((c) => c.start >= at - 1e-4);
+    if (all.every((c) => c.start >= at - 1e-4 || endOf(c) <= at + 1e-4)) { const n = uid(p, 'g'); for (const c of right) c.group = n; }
+  }
   return { newClips: made.map(brief) };
 });
-def('delete_clips', 'Delete clips. With ripple, later clips on the same track move left to close the gap.', { clipIds: list(str('clip id')), ripple: bool('close the gap') }, ['clipIds'], (p, a) => {
+// Closes the hole left by deleted clips. When nothing else uses that time, everything after it moves together, so titles and music stay in step.
+// When another track still has a part there, only the tracks that lost something move. Something that lay over a running video leaves its hole.
+function closeAfter(p, gone) {
+  const cols = [], locked = new Set(p.tracks.filter((t) => t.locked).map((t) => t.id)), video = new Set(p.tracks.filter((t) => t.type === 'video').map((t) => t.id));
+  for (const c of [...gone].sort((x, y) => x.start - y.start)) { const l = cols.at(-1); if (l && c.start <= l.end + 1e-3) { l.end = Math.max(l.end, endOf(c)); l.gone.push(c); } else cols.push({ start: c.start, end: endOf(c), gone: [c] }); }
+  for (const { start: s, end: e, gone: g } of cols.reverse()) {
+    const over = p.clips.filter((c) => c.start < e - 1e-3 && endOf(c) > s + 1e-3), across = over.filter((c) => c.start < s - 1e-3 && endOf(c) > e + 1e-3), partly = over.length > across.length;
+    if (across.some((c) => video.has(c.trackId)) || (over.length && !g.some((c) => ['media', 'compound'].includes(c.type)))) continue;
+    const own = new Set(g.map((c) => c.trackId)), stay = new Set(across.map((c) => c.trackId));
+    for (const c of p.clips) if (c.start >= e - 1e-3 && !locked.has(c.trackId) && (partly ? own.has(c.trackId) : !stay.has(c.trackId))) c.start = Math.max(0, quant(p, c.start - (e - s)));
+    if (!partly) for (const m of p.markers) if (m.time >= e) m.time -= e - s;
+  }
+}
+def('delete_clips', 'Delete clips. With ripple, later clips on the same track move left to close the gap. With magnet, everything after the gap moves left together, on every track, when nothing else plays there.', { clipIds: list(str('clip id')), ripple: bool('close the gap on that track'), magnet: bool('close the gap on all tracks, keeping them in step') }, ['clipIds'], (p, a) => {
+  if (a.magnet) { const gone = [...new Set(a.clipIds)].map((id) => clip(p, id)); p.clips = p.clips.filter((c) => !gone.includes(c)); closeAfter(p, gone); return { deleted: gone.length }; }
   for (const id of a.clipIds) {
     const c = clip(p, id);
     p.clips = p.clips.filter((x) => x !== c);
@@ -235,7 +263,13 @@ def('delete_clips', 'Delete clips. With ripple, later clips on the same track mo
   return { deleted: a.clipIds.length };
 });
 def('delete_ranges', 'Cut whole time ranges out of every unlocked track and close the gaps. Best for removing silences, mistakes or filler words.', { ranges: list(obj({ start: num('seconds', 0), end: num('seconds', 0) }, ['start', 'end'])) }, ['ranges'], (p, a) => ({ removedSeconds: +rippleDelete(p, a.ranges).toFixed(3), newDuration: +projectDuration(p).toFixed(3) }));
-def('close_gaps', 'Remove the empty gaps between clips on a track.', { trackId: str('track id') }, ['trackId'], (p, a) => { if (track(p, a.trackId).locked) throw new Error('That track is locked'); let t = 0; for (const c of clipsOn(p, a.trackId)) { c.start = quant(p, t); t = endOf(c); } return { trackEnd: t }; });
+def('open_gap', 'Move everything that starts at or after a time to the right, on every unlocked track.', { time: num('timeline seconds', 0), duration: num('seconds', 0) }, ['time', 'duration'], (p, a) => {
+  const locked = new Set(p.tracks.filter((t) => t.locked).map((t) => t.id)); for (const c of p.clips) if (!locked.has(c.trackId) && c.start >= a.time - 1e-3) c.start = quant(p, c.start + a.duration); for (const m of p.markers) if (m.time >= a.time) m.time += a.duration; return { ok: true };
+});
+COMMANDS.open_gap.hidden = true;
+def('close_gaps', 'Remove the empty gaps between clips on a track. Without a track, remove the stretches where every track is empty.', { trackId: str('track id') }, [], (p, a) => {
+  if (!a.trackId) { const l = emptyColumns(p), locked = new Set(p.tracks.filter((t) => t.locked).map((t) => t.id)); for (const g of l.reverse()) { for (const c of p.clips) if (!locked.has(c.trackId) && c.start >= g.end - 1e-3) c.start = Math.max(0, quant(p, c.start - (g.end - g.start))); for (const m of p.markers) if (m.time >= g.end) m.time -= g.end - g.start; } return { closed: l.length }; }
+  if (track(p, a.trackId).locked) throw new Error('That track is locked'); let t = 0; for (const c of clipsOn(p, a.trackId)) { c.start = quant(p, t); t = endOf(c); } return { trackEnd: t }; });
 def('duplicate_clip', 'Copy a clip. The copy goes right after the original unless start is given.', { clipId, start: num('timeline seconds', 0) }, ['clipId'], (p, a) => {
   const c = clip(p, a.clipId), b = structuredClone(c);
   b.id = uid(p, 'c'); delete b.transition; delete b.group; b.start = fitStart(p, c.trackId, a.start ?? endOf(c), c.duration); p.clips.push(b); return brief(b);
@@ -286,16 +320,26 @@ def('set_speed', 'Change clip speed. 2 is twice as fast, 0.5 is slow motion. Lat
 });
 
 // ---- Look and motion
-def('set_clip', 'Change how a clip looks or sounds. props holds the numeric settings (position, size, crop, colour, volume).', { clipIds: list(str('clip id')), props: PROP_SCHEMA, blend: str('blend mode', { enum: BLENDS }), flipH: bool('mirror left-right'), flipV: bool('mirror top-bottom'), muted: bool('silence its audio'), disabled: bool('switch the whole clip off without deleting it'), curve: bool('round off the path between position keyframes'), fadeIn: num('fade in seconds, picture and sound', 0, 30), fadeOut: num('fade out seconds, picture and sound', 0, 30), eq: obj({ low: num('bass dB', -24, 24), mid: num('mid dB', -24, 24), high: num('treble dB', -24, 24) }), denoise: bool('reduce background noise'), voiceEnhance: bool('voice clean-up and levelling'), motionBlur: num('blur of moving clips, 0 = off', 0, 1), label: str('name shown on the timeline'), mark: str('colour mark #rrggbb, empty for none'), sound: obj({ channels: str('stereo handling', { enum: SOUND_CHANNELS }), pitch: num('semitones', -12, 12), voice: str('voice filter', { enum: VOICES }), character: str('voice character', { enum: CHARACTERS }), denoise: num('noise reduction strength', 0, 1), clarity: num('voice clarity', 0, 1), beauty: num('voice warmth and air', 0, 1) }) }, ['clipIds'], (p, { clipIds, props, eq, sound, ...rest }) => {
+const BANDS = list(num('dB', -12, 12), 'ten gains in dB for 31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000 Hz');
+const checkBands = (b) => { if (b.length !== 10) throw new Error('bands needs ten numbers'); };
+def('set_eq', 'Set the 10-band graphic equalizer of clips with sound. Give a preset, or bands: ten gains in dB for 31, 62, 125, 250, 500, 1000, 2000, 4000, 8000 and 16000 Hz. A preset also resets the 3-band bass, mid and treble; bands alone leave them.', { clipIds: list(str('clip id')), preset: str('ready-made setting', { enum: Object.keys(EQ_PRESETS) }), bands: BANDS }, ['clipIds'], (p, a) => {
+  if (!a.preset && !a.bands) throw new Error('Give a preset or bands');
+  if (a.bands) checkBands(a.bands);
+  for (const id of a.clipIds) { const c = clip(p, id); c.eq = { ...(a.preset ? { low: 0, mid: 0, high: 0 } : c.eq), bands: [...(a.bands || EQ_PRESETS[a.preset])] }; }
+  return { updated: a.clipIds };
+});
+def('set_clip', 'Change how a clip looks or sounds. props holds the numeric settings (position, size, crop, colour, volume).', { clipIds: list(str('clip id')), props: PROP_SCHEMA, blend: str('blend mode', { enum: BLENDS }), flipH: bool('mirror left-right'), flipV: bool('mirror top-bottom'), muted: bool('silence its audio'), disabled: bool('switch the whole clip off without deleting it'), curve: bool('round off the path between position keyframes'), fadeIn: num('fade in seconds, picture and sound', 0, 30), fadeOut: num('fade out seconds, picture and sound', 0, 30), eq: obj({ low: num('bass dB', -24, 24), mid: num('mid dB', -24, 24), high: num('treble dB', -24, 24), bands: BANDS }), audioStream: num('which sound track of the file plays, 0 is the first', 0, 63), denoise: bool('reduce background noise'), voiceEnhance: bool('voice clean-up and levelling'), motionBlur: num('blur of moving clips, 0 = off', 0, 1), label: str('name shown on the timeline'), mark: str('colour mark #rrggbb, empty for none'), sound: obj({ channels: str('stereo handling', { enum: SOUND_CHANNELS }), pitch: num('semitones', -12, 12), voice: str('voice filter', { enum: VOICES }), character: str('voice character', { enum: CHARACTERS }), denoise: num('noise reduction strength', 0, 1), clarity: num('voice clarity', 0, 1), dereverb: num('reduce echo and room sound, 0 = off', 0, 1), beauty: num('voice warmth and air', 0, 1), reverb: obj({ path: str('room sound file from list_content, empty to remove'), name: str('room name'), mix: num('how much room sound', 0, 1) }, [], 'room reverb; easier with set_reverb') }) }, ['clipIds'], (p, { clipIds, props, eq, sound, ...rest }) => {
   for (const id of clipIds) {
     const c = clip(p, id);
     for (const [k, v] of Object.entries(props || {})) { c.props[k] = v; if (c.keyframes[k]?.length) { const d = v - c.keyframes[k][0].v; const [, lo, hi] = PROPS[k]; c.keyframes[k].forEach((f) => { f.v = Math.min(hi, Math.max(lo, f.v + d)); }); } }
-    if (eq) Object.assign(c.eq, eq); if (sound) c.sound = { ...c.sound, ...sound };
+    if (eq) { if (eq.bands) checkBands(eq.bands); Object.assign(c.eq, eq); }
+    if (rest.audioStream != null) { const m = p.media.find((x) => x.id === c.mediaId); if (!Number.isInteger(rest.audioStream) || (m?.audioStreams && rest.audioStream >= Math.max(1, m.audioStreams.length))) throw new Error(`audioStream must be a whole number below ${m?.audioStreams?.length || 1} for ${id}`); }
+    if (sound) { c.sound = { ...c.sound, ...sound }; if (c.sound.reverb && !c.sound.reverb.path) delete c.sound.reverb; }
     Object.assign(c, rest);
   }
   return { updated: clipIds };
 });
-def('set_text', 'Change the words or style of text clips.', { clipIds: list(str('text clip id')), template: str('style preset', { enum: Object.keys(TEXT_TEMPLATES) }), ...TEXT_SCHEMA }, ['clipIds'], (p, { clipIds, template, ...t }) => {
+def('set_text', 'Change the words or style of text clips.', { clipIds: list(str('text clip id')), template: str('style preset', { enum: TITLE_IDS }), ...TEXT_SCHEMA }, ['clipIds'], (p, { clipIds, template, ...t }) => {
   for (const id of clipIds) {
     const c = clip(p, id);
     if (c.type !== 'text') throw new Error(`${id} is not a text clip`);
@@ -367,7 +411,7 @@ def('copy_attributes', 'Give clips the same settings as another clip.', { from: 
 def('reset_attributes', 'Put clips back to how they were when added.', { clipIds: list(str('clip id')), what: list(str('group', { enum: Object.keys(ATTRIBUTES) }), 'all groups if left out') }, ['clipIds'], (p, a) => { const plain = newClip({ nextId: 0 }, {}); for (const id of a.clipIds) { const c = clip(p, id); for (const g of a.what || Object.keys(ATTRIBUTES)) { for (const k of ATTRIBUTES[g]) { delete c.props[k]; delete c.keyframes[k]; } for (const k of PARTS[g]) if (plain[k] === undefined) delete c[k]; else c[k] = structuredClone(plain[k]); } } return { updated: a.clipIds }; });
 def('update_media', 'Rename an imported file in the project, or put it in a folder of the media list.', { mediaIds: list(str('media id')), name: str('name'), folder: str('folder name, empty for none') }, ['mediaIds'], (p, a) => { for (const id of a.mediaIds) { const m = find(p.media, id, 'Media'); if (a.name) m.name = a.name; if (a.folder === '') delete m.folder; else if (a.folder) m.folder = a.folder; } return { ok: true }; });
 def('remove_media', 'Take imported files out of the project. Files still used on the timeline are refused. Nothing on disk is deleted.', { mediaIds: list(str('media id')) }, ['mediaIds'], (p, a) => { const deep = (l) => l.some((c) => a.mediaIds.includes(c.mediaId) || (c.inner && deep(c.inner.clips))); if (deep(p.clips)) throw new Error('That file is still used on the timeline'); for (const id of a.mediaIds) find(p.media, id, 'Media'); p.media = p.media.filter((m) => !a.mediaIds.includes(m.id)); return { ok: true }; });
-def('apply_look', 'Apply a colour look to clips.', { clipIds: list(str('clip id')), look: str('look', { enum: Object.keys(LOOKS) }), strength: num('strength', 0, 1.5) }, ['clipIds', 'look'], (p, a) => {
+def('apply_look', 'Apply a colour look to clips.', { clipIds: list(str('clip id')), look: str('look', { enum: LOOK_IDS }), strength: num('strength', 0, 1.5) }, ['clipIds', 'look'], (p, a) => {
   const keys = [...SECTIONS.color, ...SECTIONS.light, ...SECTIONS.adjust];
   for (const id of a.clipIds) { const c = clip(p, id); for (const k of keys) { delete c.props[k]; delete c.keyframes[k]; if (LOOKS[a.look][k]) c.props[k] = Math.max(PROPS[k][1], Math.min(PROPS[k][2], LOOKS[a.look][k] * (a.strength ?? 1))); } }
   return { updated: a.clipIds };
@@ -377,23 +421,30 @@ const cleanParams = (e, given = {}) => {
   for (const k of Object.keys(given)) if (!e.params.some((q) => q.key === k)) throw new Error(`${e.id} has no setting "${k}". It has: ${e.params.map((q) => q.key).join(', ')}`);
   return Object.fromEntries(Object.entries(given).map(([k, v]) => { const q = e.params.find((z) => z.key === k); return [k, Math.min(q.max, Math.max(q.min, v))]; }));
 };
-def('add_effect', 'Add a visual effect to clips. Effects run in order.', { clipIds: list(str('clip id')), effect: str('effect id', { enum: EFFECTS.map((e) => e.id) }), params }, ['clipIds', 'effect'], (p, a) => {
+def('add_effect', 'Add a visual effect to clips. Effects run in order.', { clipIds: list(str('clip id')), effect: str('effect id', { enum: EFFECT_IDS }), params }, ['clipIds', 'effect'], (p, a) => {
   const e = effectById.get(a.effect), given = cleanParams(e, a.params), ids = [];
   for (const id of a.clipIds) { const f = { id: uid(p, 'e'), type: e.id, enabled: true, params: { ...Object.fromEntries(e.params.map((q) => [q.key, q.def])), ...given } }; clip(p, id).effects.push(f); ids.push(f.id); }
   return { effectIds: ids };
 });
-def('update_effect', 'Change an effect already on a clip.', { clipId, effectId: str('effect instance id'), params, enabled: bool('on or off') }, ['clipId', 'effectId'], (p, a) => {
-  const f = find(clip(p, a.clipId).effects, a.effectId, 'Effect');
-  if (a.params) Object.assign(f.params, cleanParams(effectById.get(f.type), a.params));
+def('update_effect', 'Change an effect already on a clip. keys animates settings: for each setting a list of { t: seconds from the clip start, v: value }; an empty list stops animating it.', { clipId, effectId: str('effect instance id'), params, enabled: bool('on or off'), keys: { type: 'object', description: 'setting name to keyframes', additionalProperties: list(obj({ t: num('seconds from the clip start', 0), v: num('value') }, ['t', 'v'])) } }, ['clipId', 'effectId'], (p, a) => {
+  const f = find(clip(p, a.clipId).effects, a.effectId, 'Effect'), d = effectById.get(f.type);
+  if (a.params) Object.assign(f.params, cleanParams(d, a.params));
+  for (const [k, list] of Object.entries(a.keys || {})) {
+    const q = d.params.find((z) => z.key === k); if (!q) throw new Error(`${f.type} has no setting "${k}". It has: ${d.params.map((z) => z.key).join(', ')}`);
+    f.keys ||= {}; if (!list.length) delete f.keys[k]; else f.keys[k] = [...list].sort((x, y) => x.t - y.t).map(({ t, v }) => ({ t, v: Math.min(q.max, Math.max(q.min, v)) }));
+    if (!Object.keys(f.keys).length) delete f.keys;
+  }
   if (a.enabled != null) f.enabled = a.enabled;
   return { ok: true };
 });
 def('remove_effect', 'Remove one effect from a clip, or all of them if effectId is left out.', { clipId, effectId: str('effect instance id') }, ['clipId'], (p, a) => { const c = clip(p, a.clipId); if (a.effectId) find(c.effects, a.effectId, 'Effect'); c.effects = a.effectId ? c.effects.filter((f) => f.id !== a.effectId) : []; return { ok: true }; });
-def('set_transition', 'Set the transition into a clip from the clip just before it on the same track. Use "none" to remove it.', { clipId, transition: str('transition id', { enum: ['none', ...TRANSITIONS.map((t) => t.id)] }), duration: num('seconds', 0.05, 5) }, ['clipId', 'transition'], (p, a) => {
-  const c = clip(p, a.clipId);
-  if (a.transition === 'none') { delete c.transition; return { ok: true }; }
+def('set_transition', 'Set the transition into a clip from the clip just before it on the same track, or with side "end" how a clip leaves when nothing follows it. Works on video, pictures, titles and shapes. Use "none" to remove it.', { clipId, transition: str('transition id, or none. Built in: ' + TRANSITIONS.map((t) => t.id).join(', ') + '. Hundreds more from content packs: see list_content'), duration: num('seconds', 0.05, 10), lead: num('how many of those seconds play before the cut, over the end of the clip before. 0 = begins at the cut, half the duration = centred on the cut', 0, 10), side: str('start (default) or end of the clip', { enum: ['start', 'end'] }) }, ['clipId', 'transition'], (p, a) => {
+  const c = clip(p, a.clipId), key = a.side === 'end' ? 'transitionOut' : 'transition';
+  if (a.transition === 'none') { delete c[key]; return { ok: true }; }
   if (!transitionById.has(a.transition)) throw new Error('Unknown transition');
-  c.transition = { type: a.transition, duration: Math.min(a.duration ?? 0.8, c.duration) };
+  if (key === 'transitionOut') { if (nextClip(p, c)) throw new Error('Another clip follows. Set the transition on that clip instead.'); c.transitionOut = { type: a.transition, duration: Math.min(a.duration ?? c.transitionOut?.duration ?? 0.8, c.duration) }; return { ok: true }; }
+  const old = c.transition, prev = previousClip(p, c), wish = a.duration ?? 0.8, before = prev ? Math.min(a.lead ?? (old?.lead ? (wish * old.lead) / old.duration : 0), wish, prev.duration) : 0, after = Math.min(wish - before, c.duration);
+  c.transition = { type: a.transition, duration: Math.max(0.05, before + after), ...(before && { lead: before }) }; if (prev) delete prev.transitionOut;
   return { ok: true, from: previousClip(p, c)?.id || 'nothing: no clip touches its start, so it fades in from empty' };
 });
 
@@ -405,6 +456,7 @@ def('set_range', 'Set the in and out points of the timeline, used for playing, e
 def('add_marker', 'Put a named marker on the timeline.', { time: num('seconds', 0), label: str('label'), color: str('#rrggbb') }, ['time'], (p, a) => { const m = { id: uid(p, 'k'), label: '', color: '#ffb020', ...a }; p.markers.push(m); return { markerId: m.id }; });
 def('remove_marker', 'Delete a timeline marker.', { markerId: str('marker id') }, ['markerId'], (p, a) => { find(p.markers, a.markerId, 'Marker'); p.markers = p.markers.filter((m) => m.id !== a.markerId); return { ok: true }; });
 def('add_mark', 'Mark a spot or area of the picture, or a time range, to talk about it.', { time: num('seconds', 0), end: num('seconds, for a range', 0), rect: obj({ x: num('left', 0, 1), y: num('top', 0, 1), w: num('width', 0, 1), h: num('height', 0, 1) }, ['x', 'y', 'w', 'h']), note: str('note') }, ['time'], (p, a) => { const m = { id: uid(p, 'n'), note: '', ...a }; p.marks.push(m); return { markId: m.id }; });
+def('update_mark', 'Change a mark: the note (what to check or fix there), its area or its time.', { markId: str('mark id'), note: str('note'), time: num('seconds', 0), rect: obj({ x: num('left', 0, 1), y: num('top', 0, 1), w: num('width', 0, 1), h: num('height', 0, 1) }, ['x', 'y', 'w', 'h']) }, ['markId'], (p, a) => { const m = find(p.marks, a.markId, 'Mark'); for (const k of ['note', 'time', 'rect']) if (a[k] !== undefined) m[k] = a[k]; return { ok: true }; });
 def('remove_mark', 'Delete a mark, or all marks if markId is left out.', { markId: str('mark id') }, [], (p, a) => { if (a.markId) find(p.marks, a.markId, 'Mark'); p.marks = a.markId ? p.marks.filter((m) => m.id !== a.markId) : []; return { ok: true }; });
 
 // Runs one command on a copy, so a failed command never leaves half an edit behind.
@@ -423,6 +475,11 @@ export class History {
     const { project, result } = runCommand(this.project, name, args);
     if (!this.group || !this.group.used) { this.undoStack.push(this.project); if (this.undoStack.length > 200) this.undoStack.shift(); if (this.group) this.group.used = true; }
     this.redoStack = []; this.project = project; return result;
+  }
+  // A drag or typing: every call with the same key replaces the one before it, starting again from the same project, so it is one undo step.
+  live(key, fn) {
+    if (key === this.liveKey && this.undoStack.length && this.undoStack.at(-1) === this.liveBase) this.project = this.undoStack.pop();
+    this.liveKey = key; this.liveBase = this.project; const own = !this.group; if (own) this.begin(); try { return fn(); } finally { if (own) this.end(); }
   }
   // Everything run between begin and end is undone in one step.
   begin() { this.group = { used: false }; }

@@ -1,0 +1,17 @@
+{
+  "name": "Arcade Score",
+  "category": "80s Retro",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "style": {
+    "font": "Press Start 2P",
+    "size": 72,
+    "bold": false,
+    "color": "#fff04a",
+    "stroke": "#d4145a",
+    "strokeWidth": 6,
+    "shadow": 0,
+    "animIn": "typewriter",
+    "animDuration": 1
+  }
+}

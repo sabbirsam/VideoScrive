@@ -1,0 +1,13 @@
+{
+  "name": "Deep Radiance",
+  "category": "Beauty",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "props": {
+    "exposure": 0.1,
+    "temperature": 0.1,
+    "vibrance": 0.22,
+    "shadows": 0.14,
+    "contrast": 0.06
+  }
+}

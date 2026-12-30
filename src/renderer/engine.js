@@ -1,7 +1,7 @@
 // WebGL2 compositor. Preview and export both use this, so they match.
-import { valueAt, endOf, previousClip, insideOf, BLENDS } from '../core/model.js';
+import { valueAt, endOf, transitionAt, insideOf, BLENDS } from '../core/model.js';
 import { bake, gradeFn, hasGrade } from '../core/grade.js';
-import { effectById, transitionById, effectShader, transitionShader } from '../core/effects.js';
+import { effectById, transitionById, effectShader, transitionShader, transitionUniforms } from '../core/effects.js';
 import { drawText, drawShape } from './draw.js';
 
 const VS = `#version 300 es
@@ -60,6 +60,8 @@ const MATTE = `#version 300 es
 precision highp float;in vec2 uv;out vec4 o;uniform sampler2D tex,by;uniform float luma,inv;void main(){vec4 m=texture(by,uv);float k=luma>.5?dot(m.rgb,vec3(.2126,.7152,.0722)):m.a;o=texture(tex,uv)*(inv>.5?1.-k:k);}`;
 // Colour lookup tables, loaded once per file and shared by preview and export.
 export const luts = new Map();
+// An animated effect setting at a clip time: straight lines between keyframes, held before the first and after the last.
+export function keyed(ks, t) { if (t <= ks[0].t) return ks[0].v; for (let i = 1; i < ks.length; i++) if (t <= ks[i].t) { const a = ks[i - 1], b = ks[i], k = b.t - a.t < 1e-6 ? 1 : (t - a.t) / (b.t - a.t); return a.v + (b.v - a.v) * k; } return ks[ks.length - 1].v; }
 export function parseCube(text) {
   const n = +/LUT_3D_SIZE\s+(\d+)/.exec(text)?.[1]; if (!n || n > 65) throw new Error('This is not a 3D .cube LUT');
   const lo = (/DOMAIN_MIN\s+(.+)/.exec(text)?.[1] || '0 0 0').trim().split(/\s+/).map(Number), hi = (/DOMAIN_MAX\s+(.+)/.exec(text)?.[1] || '1 1 1').trim().split(/\s+/).map(Number); if (lo.some((x) => x !== 0) || hi.some((x) => x !== 1)) throw new Error('LUTs with a custom input range are not supported');
@@ -160,14 +162,14 @@ export class Engine {
     for (const e of c.effects) {
       const d = effectById.get(e.type); if (!d || e.enabled === false) continue;
       const to = this.take(), u = { tex: f, res: [this.w, this.h], time };
-      for (const k of d.params) u['u_' + k.key] = e.params[k.key] ?? k.def;
+      for (const k of d.params) { const ks = e.keys?.[k.key]; u['u_' + k.key] = ks?.length ? keyed(ks, time) : e.params[k.key] ?? k.def; }
       this.pass('fx:' + d.id, effectShader(d), u, to); this.give(f); f = to;
     }
     return f;
   }
   layer(p, c, t, source) {
     const lt = t - c.start; let tex, nest, sw = this.w, sh = this.h;
-    if (c.type === 'compound') { const q = insideOf(p, c); tex = nest = this.compose(q, Math.min(c.in + lt * c.speed, c.inner.duration - 1e-3), source, true); }
+    if (c.type === 'compound') { const q = insideOf(p, c); tex = nest = this.compose(q, Math.max(0, Math.min(c.in + lt * c.speed, c.inner.duration - 1e-3)), source, true); }
     else if (c.type === 'text' || c.type === 'shape') {
       const s = c.text, still = c.type === 'shape' || (lt > s.animDuration && lt < c.duration - s.animDuration && !['wave', 'karaoke'].includes(s.animIn));
       const key = still ? JSON.stringify(c.text || c.shape) + c.duration : `${lt}`, old = this.textures.get(c.id);
@@ -175,8 +177,9 @@ export class Engine {
       tex = this.upload(c.id, { image: this.pad }, key);
     } else {
       const m = p.media.find((x) => x.id === c.mediaId), src = m && source(c, m, c.in + lt * c.speed);
-      if (!src) return null;
-      sw = src.width; sh = src.height; tex = this.upload(src.id || c.id, src, src.key);
+      // A frame that is not ready yet (for example while the player seeks) keeps the clip's last picture instead of going black.
+      if (!src) { const old = this.textures.get(c.id) || this.textures.get(this.lastOf?.get(c.mediaId)); if (!old?.w) return null; old.used = true; sw = old.w; sh = old.h; tex = old; }
+      else { sw = src.width; sh = src.height; tex = this.upload(src.id || c.id, src, src.key); tex.w = sw; tex.h = sh; (this.lastOf ||= new Map()).set(c.mediaId, src.id || c.id); }
     }
     let at = lt; const v = (k) => valueAt(c, k, at), fade = Math.min(1, c.fadeIn ? lt / c.fadeIn : 1, c.fadeOut ? (c.duration - lt) / c.fadeOut : 1), m = c.mask, rad = (k) => (v(k) * Math.PI) / 180; let f = this.take();
     const place = () => { const u = { tex, stretch: [v('scaleX'), v('scaleY')], anchor: [v('anchorX'), v('anchorY')], tiltx: rad('tiltX'), tilty: rad('tiltY'), radius: v('radius'), res: [this.w, this.h], src: [sw, sh], pos: [v('x'), v('y')], flipxy: [+c.flipH, +c.flipV], scale: v('scale'), rot: (v('rotation') * Math.PI) / 180, opacity: v('opacity') * Math.max(0, fade), crop: [v('cropL'), v('cropR'), v('cropT'), v('cropB')], mk: [m.x, m.y, m.w, m.h], mtype: ['none', 'rect', 'ellipse', 'linear'].indexOf(m.type), feather: m.feather, minv: +m.invert };
@@ -191,7 +194,10 @@ export class Engine {
   compose(p, t, source, clear) {
     const n = parseInt(p.background.slice(1), 16); let acc = this.take();
     if (clear) this.clear(acc); else this.clear(acc, [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, 1]);
-    const now = (id) => { const c = p.clips.find((x) => x.trackId === id && !x.disabled && x.start <= t + 1e-6 && endOf(x) > t + 1e-6); return c && p.tracks.find((k) => k.id === id)?.effectsOff ? { ...c, effects: [], grade: null, layers: null, lut: null } : c; };
+    const now = (id) => { const c = p.clips.find((x) => x.trackId === id && !x.disabled && x.start <= t + 1e-6 && endOf(x) > t + 1e-6); return bare(c); };
+    const bare = (c) => (c && p.tracks.find((k) => k.id === c.trackId)?.effectsOff ? { ...c, effects: [], grade: null, layers: null, lut: null } : c);
+    // Inside a transition a title rests: its own entrance or exit would hide it at the same moment.
+    const leaving = (c) => ({ ...c, fadeOut: 0, ...(c.text && { text: { ...c.text, animOut: 'none' } }) }), coming = (c) => ({ ...c, ...(t < c.start && { fadeIn: 0 }), ...(c.text && !['karaoke', 'wave'].includes(c.text.animIn) && { text: { ...c.text, animIn: 'none' } }) });
     const shown = p.tracks.filter((k) => k.type === 'video' && !k.hidden).map((k) => now(k.id)), stencils = new Set(shown.filter((c) => c?.matte).map((c) => c.matte.trackId));
     for (const tr of p.tracks) {
       if (tr.type !== 'video' || tr.hidden || stencils.has(tr.id)) continue;
@@ -203,11 +209,12 @@ export class Engine {
         this.pass('place', PLACE, u, f); f = this.effects(c, f, t - c.start);
         this.pass('blend', BLEND, { ta: acc, tb: f, mode: { int: 100 }, mixv: v('opacity') }, out); this.give(f); this.give(acc); acc = out; continue;
       }
-      let f = this.layer(p, c, t, source); const tr2 = c.transition && t < c.start + c.transition.duration && transitionById.get(c.transition.type);
-      if (tr2) {
-        const prev = previousClip(p, c), empty = () => { const e = this.take(); this.clear(e); return e; };
-        const a = (prev && !prev.disabled && prev.type !== 'adjust' && this.layer(p, { ...prev, fadeOut: 0 }, t, source)) || empty(), b = f || empty(); f = this.take();
-        this.pass('tr:' + tr2.id, transitionShader(tr2), { ta: a, tb: b, p: Math.min(1, Math.max(0, (t - c.start) / c.transition.duration)), res: [this.w, this.h], time: t }, f); this.give(a); this.give(b);
+      const q = transitionAt(p, c, t), tr2 = q && transitionById.get(q.type); let f;
+      if (!tr2) f = this.layer(p, c, t, source);
+      else {
+        const empty = () => { const e = this.take(); this.clear(e); return e; };
+        const a = (q.from && this.layer(p, leaving(bare(q.from)), t, source)) || empty(), b = (q.to && this.layer(p, coming(bare(q.to)), t, source)) || empty(); f = this.take();
+        this.pass('tr:' + tr2.id, transitionShader(tr2), transitionUniforms(a, b, Math.min(1, Math.max(0, q.k)), [this.w, this.h], t), f); this.give(a); this.give(b);
       }
       if (f && c.matte) { const s = now(c.matte.trackId), by = (s && s.type !== 'adjust' && this.layer(p, s, t, source)) || this.take(), to = this.take(); if (!s || s.type === 'adjust') this.clear(by); this.pass('matte', MATTE, { tex: f, by, luma: +(c.matte.mode === 'luma'), inv: +c.matte.invert }, to); this.give(f); this.give(by); f = to; }
       if (!f) { this.give(out); continue; }

@@ -1,0 +1,30 @@
+{
+  "name": "Colour Ghosts",
+  "category": "80s Retro",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "params": [
+    [
+      "amount",
+      "Amount",
+      0,
+      1,
+      0.6
+    ],
+    [
+      "spread",
+      "Spread",
+      0,
+      0.2,
+      0.06
+    ],
+    [
+      "speed",
+      "Speed",
+      0,
+      3,
+      0.8
+    ]
+  ],
+  "glsl": "vec4 C(vec2 q){return T(clamp(q,.0005,.9995));}\nvec4 fx(vec2 uv){vec4 b=C(uv);vec3 g=vec3(0);vec3 n[4]=vec3[4](vec3(1.,.1,.5),vec3(1.,.65,.1),vec3(.1,.9,.8),vec3(.35,.25,1.));for(int i=0;i<4;i++){float f=float(i)+1.;float an=time*u_speed+f*1.57;vec2 z=(uv-.5)/(1.+f*u_spread*.7)+.5+vec2(cos(an),sin(an))*u_spread*.35*f/4.;float y=L(C(z).rgb);g=max(g,n[i]*smoothstep(.35,.95,y)*(1.1-f*.12));}vec3 c=1.-(1.-b.rgb*(1.-.25*u_amount))*(1.-g*u_amount*.75);return vec4(c,b.a);}"
+}

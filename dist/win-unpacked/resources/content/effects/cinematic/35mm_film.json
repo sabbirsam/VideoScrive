@@ -1,0 +1,30 @@
+{
+  "name": "35mm Film",
+  "category": "Cinematic",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "params": [
+    [
+      "amount",
+      "Amount",
+      0,
+      1,
+      0.6
+    ],
+    [
+      "weave",
+      "Gate weave",
+      0,
+      1,
+      0.4
+    ],
+    [
+      "grain",
+      "Grain",
+      0,
+      1,
+      0.5
+    ]
+  ],
+  "glsl": "vec4 C(vec2 q){return T(clamp(q,.0005,.9995));}\nfloat gr(vec2 p,float t){return N(p+t*vec2(37.,17.))*.6+N(p*2.1+t*vec2(11.,53.))*.4-.5;}vec4 fx(vec2 uv){float t=floor(time*24.);vec2 w=(vec2(N(vec2(t*.21,1.)),N(vec2(t*.27,9.)))-.5)*.006*u_weave;vec2 q=(uv-.5)*(1.-.006*u_weave)+.5+w;vec4 b=C(q);vec3 c=b.rgb;c=mix(c,c*c*(3.-2.*c),.3*u_amount);float y=L(c);c=mix(c,mix(c*vec3(.93,1.,1.05),c*vec3(1.06,1.01,.92),smoothstep(.15,.75,y)),u_amount);c=mix(c,c*.955+.022,u_amount);vec2 g=uv*res/S/1.6;vec3 n=vec3(gr(g,t),gr(g+91.,t),gr(g+173.,t));c+=mix(vec3(n.x),n,.35)*.34*u_grain*(1.-smoothstep(.55,1.,y)*.7);c*=1.+(H(vec2(t,4.))-.5)*.035*u_amount;return vec4(c,b.a);}"
+}

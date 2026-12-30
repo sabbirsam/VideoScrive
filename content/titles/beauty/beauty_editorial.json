@@ -1,0 +1,16 @@
+{
+  "name": "Beauty Editorial",
+  "category": "Beauty",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "style": {
+    "font": "Playfair Display",
+    "size": 104,
+    "bold": false,
+    "color": "#fff7f0",
+    "letterSpacing": 10,
+    "shadow": 0.25,
+    "animIn": "letters_center_out",
+    "animDuration": 1.2
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "name": "Old Television",
+  "category": "80s Retro",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "params": [
+    [
+      "amount",
+      "Amount",
+      0,
+      1,
+      0.85
+    ],
+    [
+      "curve",
+      "Glass curve",
+      0,
+      1,
+      0.5
+    ],
+    [
+      "roll",
+      "Rolling bar",
+      0,
+      1,
+      0.5
+    ]
+  ],
+  "glsl": "vec4 C(vec2 q){return T(clamp(q,.0005,.9995));}\nvec4 fx(vec2 uv){vec2 q=uv*2.-1.;q*=1.+vec2(q.y*q.y,q.x*q.x)*.09*u_curve;vec2 p=q*.5+.5;vec2 d=abs(q)-(1.-.08*u_curve);float edge=1.-smoothstep(0.,.02,length(max(d,0.))-.08*u_curve+.005);float a=u_amount;vec4 b=C(p);b.r=C(p+vec2(.0018*a,0)).r;b.b=C(p-vec2(.0018*a,0)).b;vec3 gl=vec3(0);for(int i=0;i<16;i++){float f=float(i)*2.39996;gl+=C(p+vec2(cos(f),sin(f))*sqrt(float(i)/16.)*14.*S/res).rgb;}b.rgb+=gl/16.*.28*a;float ln=.5+.5*sin(p.y*1080.*1.4);b.rgb*=1.-.32*a*ln*(1.-.5*L(b.rgb));float m=mod(floor(uv.x*res.x/max(1.,S*1.5)),3.);b.rgb*=mix(vec3(1),vec3(m==0.?1.25:.86,m==1.?1.25:.86,m==2.?1.25:.86),.55*a);b.rgb*=1.+.18*u_roll*smoothstep(.22,0.,abs(fract(p.y+time*.17)-.5));b.rgb*=1.+.03*a*sin(time*50.);b.rgb*=1.-.45*a*dot(q,q)*.4;return vec4(b.rgb*edge,1.);}"
+}

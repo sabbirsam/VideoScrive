@@ -1,0 +1,17 @@
+{
+  "name": "Feature Film",
+  "category": "Cinematic",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "style": {
+    "font": "Montserrat",
+    "size": 86,
+    "bold": false,
+    "color": "#f4efe4",
+    "letterSpacing": 26,
+    "shadow": 0.5,
+    "animIn": "letters_blur",
+    "animOut": "fade",
+    "animDuration": 1.8
+  }
+}

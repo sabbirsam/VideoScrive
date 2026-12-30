@@ -1,0 +1,23 @@
+{
+  "name": "Firelight",
+  "category": "Cinematic",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "params": [
+    [
+      "amount",
+      "Amount",
+      0,
+      1,
+      0.6
+    ],
+    [
+      "speed",
+      "Flicker speed",
+      0,
+      3,
+      1
+    ]
+  ],
+  "glsl": "vec4 C(vec2 q){return T(clamp(q,.0005,.9995));}\nvec4 fx(vec2 uv){vec4 b=C(uv);float t=time*u_speed;float fl=.72+.28*N(vec2(t*5.,1.))+.14*(N(vec2(t*13.,4.))-.5);vec2 q=(uv-vec2(.5+.05*(N(vec2(t*2.,8.))-.5),1.08))*vec2(asp*.8,1.);float g=exp(-dot(q,q)*1.35)*fl;vec3 c=b.rgb*mix(vec3(1),vec3(.42,.36,.42),u_amount);c+=b.rgb*vec3(1.35,.68,.26)*g*1.5*u_amount;c+=vec3(1.,.38,.08)*g*.11*u_amount;return vec4(c,b.a);}"
+}

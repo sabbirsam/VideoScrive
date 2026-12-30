@@ -1,0 +1,13 @@
+{
+  "name": "Digicam 2004",
+  "category": "Trending",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "props": {
+    "contrast": 0.18,
+    "temperature": -0.12,
+    "sharpen": 0.4,
+    "saturation": 0.12,
+    "exposure": 0.06
+  }
+}

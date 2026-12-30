@@ -1,0 +1,30 @@
+{
+  "name": "Laser Show",
+  "category": "80s Retro",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "params": [
+    [
+      "amount",
+      "Amount",
+      0,
+      1,
+      0.8
+    ],
+    [
+      "speed",
+      "Speed",
+      0,
+      3,
+      1
+    ],
+    [
+      "beams",
+      "Beams",
+      2,
+      8,
+      6
+    ]
+  ],
+  "glsl": "vec4 C(vec2 q){return T(clamp(q,.0005,.9995));}\nvec4 fx(vec2 uv){vec4 b=C(uv);vec3 c=b.rgb*(1.-.35*u_amount);vec2 q=vec2((uv.x-.5)*asp,uv.y);for(int i=0;i<8;i++){float f=float(i);if(f>=floor(u_beams+.5))break;float side=mod(f,2.)*2.-1.;vec2 o=vec2(side*asp*(.18+.1*floor(f*.5)),-.03);float an=1.5708+sin(time*u_speed*(.7+f*.13)+f*1.9)*.85;vec2 d=vec2(cos(an),sin(an)),v=q-o;float t=dot(v,d),h=abs(dot(v,vec2(-d.y,d.x)))*1080.;float k=(exp(-h*h/6.)+.32*exp(-h/16.))*step(0.,t)*(.65+.35*N(vec2(t*6.-time*1.5,f*7.)));vec3 n=mod(f,3.)<1.?vec3(1.,.08,.5):mod(f,3.)<2.?vec3(.1,1.,.75):vec3(.45,.3,1.);c+=(n+exp(-h*h/3.)*.5)*k*u_amount;}return vec4(c,b.a);}"
+}

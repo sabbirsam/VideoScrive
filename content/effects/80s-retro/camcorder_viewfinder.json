@@ -1,0 +1,23 @@
+{
+  "name": "Camcorder Viewfinder",
+  "category": "80s Retro",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "params": [
+    [
+      "amount",
+      "Amount",
+      0,
+      1,
+      0.9
+    ],
+    [
+      "battery",
+      "Battery",
+      0,
+      1,
+      0.7
+    ]
+  ],
+  "glsl": "vec4 C(vec2 q){return T(clamp(q,.0005,.9995));}\nfloat bx(vec2 p,vec2 c,vec2 h){vec2 d=abs(p-c)-h;return max(d.x,d.y);}vec4 fx(vec2 uv){vec4 b=C(uv);vec2 p=vec2((uv.x-.5)*asp,uv.y-.5);vec2 e=vec2(asp*.5-.07,.43),a=abs(p);float px=1./1080.,l=0.;float w=.0022;l=max(l,step(abs(a.x-e.x),w)*step(e.y-.09,a.y)*step(a.y,e.y+w));l=max(l,step(abs(a.y-e.y),w)*step(e.x-.09,a.x)*step(a.x,e.x+w));l=max(l,step(a.x,.022)*step(a.y,w*.6)+step(a.y,.022)*step(a.x,w*.6));vec2 q=p-vec2(e.x-.075,-e.y+.055);float o=bx(q,vec2(0),vec2(.035,.016));l=max(l,step(abs(o),w*.8));l=max(l,step(bx(q,vec2(.039,0),vec2(.004,.007)),0.));float fill=step(q.x,-.031+.062*u_battery)*step(bx(q,vec2(0),vec2(.031,.012)),0.)*step(.12,abs(fract((q.x+.031)/.0155)-.0));vec3 c=b.rgb*(1.-.12*u_amount)*(1.-.06*u_amount*step(.5,fract(uv.y*360.)));c=mix(c,vec3(.96),max(l,fill)*u_amount);float dot_=smoothstep(.0135,.0115,length(p-vec2(-e.x+.05,-e.y+.055)))*step(fract(time*.9),.55);c=mix(c,vec3(1.,.12,.1),dot_*u_amount);return vec4(c,b.a);}"
+}

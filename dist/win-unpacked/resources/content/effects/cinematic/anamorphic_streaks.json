@@ -1,0 +1,37 @@
+{
+  "name": "Anamorphic Streaks",
+  "category": "Cinematic",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "params": [
+    [
+      "amount",
+      "Amount",
+      0,
+      1,
+      0.7
+    ],
+    [
+      "threshold",
+      "Highlights from",
+      0.3,
+      0.98,
+      0.55
+    ],
+    [
+      "length",
+      "Length",
+      0.05,
+      0.6,
+      0.3
+    ],
+    [
+      "hue",
+      "Hue",
+      0,
+      1,
+      0.58
+    ]
+  ],
+  "glsl": "vec4 C(vec2 q){return T(clamp(q,.0005,.9995));}\nvec4 fx(vec2 uv){vec4 b=C(uv);float s=0.;for(int i=0;i<72;i++){float k=(float(i)+.5)/72.*2.-1.;float d=k*abs(k)*u_length;vec2 q=uv+vec2(d,0);float y=(L(T(q).rgb)*2.+L(T(q+vec2(0,2.*S/res.y)).rgb)+L(T(q-vec2(0,2.*S/res.y)).rgb))*.25;s+=smoothstep(u_threshold,1.,y)*exp(-abs(k)*3.2);}s/=20.;vec3 h=clamp(abs(fract(u_hue+vec3(0,.6667,.3333))*6.-3.)-1.,0.,1.);b.rgb=1.-(1.-b.rgb)*(1.-min(mix(h,vec3(1),.25)*s*u_amount*1.6,1.));return b;}"
+}

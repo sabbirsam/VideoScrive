@@ -1,0 +1,16 @@
+{
+  "name": "Soft Serif Reel",
+  "category": "Trending",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "style": {
+    "font": "Playfair Display",
+    "size": 100,
+    "bold": false,
+    "italic": true,
+    "color": "#fffaf0",
+    "shadow": 0.35,
+    "animIn": "word_by_word",
+    "animDuration": 1.2
+  }
+}

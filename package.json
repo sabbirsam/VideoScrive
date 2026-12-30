@@ -1,9 +1,14 @@
 {
   "name": "videoscrive",
   "productName": "VideoScrive",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "AI-first desktop video editor",
-  "author": "VideoScrive",
+  "author": "sabbirsam",
+  "homepage": "https://github.com/sabbirsam/VideoScrive",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sabbirsam/VideoScrive.git"
+  },
   "license": "GPL-3.0-or-later",
   "private": true,
   "type": "module",
@@ -12,12 +17,16 @@
     "start": "electron .",
     "test": "node --test tests/unit/*.test.js",
     "test:app": "node tests/app.mjs",
-    "dist": "electron-builder --win nsis"
+    "dist": "electron-builder --win nsis",
+    "release": "electron-builder --win nsis --publish never && node tools/make-latest.mjs"
   },
   "devDependencies": {
+    "@huggingface/transformers": "^4.3.2",
     "@mediapipe/tasks-vision": "^1.5.0",
     "electron": "^45.8.2",
-    "electron-builder": "^26.18.0"
+    "electron-builder": "^26.18.0",
+    "gsap": "^3.15.1",
+    "lottie-web": "^5.13.0"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.25.0",
@@ -41,22 +50,78 @@
       {
         "from": "build/bin",
         "to": "bin"
+      },
+      {
+        "from": "content",
+        "to": "content",
+        "filter": [
+          "LICENSES.csv",
+          "THIRD_PARTY_NOTICES.md",
+          "transitions/**/*.glsl",
+          "transitions/**/LICENSE*",
+          "luts/**/*.cube",
+          "audio_ir/**/*.wav",
+          "fonts/**/*.ttf",
+          "fonts/**/*.otf",
+          "fonts/**/METADATA.pb",
+          "fonts/**/OFL.txt",
+          "fonts/**/LICENSE*",
+          "sound_effects/**/*.{wav,mp3,ogg,flac}",
+          "music/**/*.{wav,mp3,ogg,flac}",
+          "lottie/**/*.json",
+          "!**/.git/**",
+          "!ai_models/**",
+          "!filters/**",
+          "filters/our-filters/**/*.json",
+          "effects/**/*.json",
+          "titles/**/*.json",
+          "!particles/**",
+          "!lottie/lottie-web-demos/**",
+          "!stock/**"
+        ]
+      },
+      {
+        "from": "docs",
+        "to": "docs",
+        "filter": [
+          "*.md",
+          "examples/**"
+        ]
+      },
+      {
+        "from": "build/wvs.ico",
+        "to": "wvs.ico"
       }
     ],
     "win": {
       "target": "nsis",
-      "icon": "build/icon.png"
+      "icon": "build/icon.ico"
     },
     "nsis": {
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
       "deleteAppDataOnUninstall": false,
-      "artifactName": "VideoScrive-Setup-${version}.${ext}"
+      "artifactName": "VideoScrive-Setup-${version}.${ext}",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "VideoScrive"
     },
     "electronLanguages": [
       "en-US"
     ],
-    "publish": null
+    "publish": null,
+    "fileAssociations": [
+      {
+        "ext": "wvs",
+        "name": "VideoScrive project",
+        "description": "VideoScrive project",
+        "icon": "build/wvs.ico",
+        "role": "Editor"
+      }
+    ]
   }
 }

@@ -18,11 +18,17 @@ lottie,lottie-web-demos,git,MIT (repo); check each demo file before shipping,git
 lottie,lottiefiles,manual,"Lottie Simple License (per asset, check each)",lottiefiles.com,MANUAL: https://lottiefiles.com/free-animations,"Stickers, emoji, arrows, lower thirds. Download by hand into content/lottie/manual/"
 luts,our-luts,generate,Our own (generated),tools/download_all.py,generated 17 LUTs,"33-point .cube looks: warm, cool, b&w, sepia, faded film, teal-orange, bleach bypass, cross-process, cyber neon, matte, high contrast, vintage, day-for-night, golden hour, pastel"
 music,incompetech,manual,CC BY 4.0 (credit Kevin MacLeod),incompetech.com,MANUAL: https://incompetech.com/music/royalty-free/music.html,Background music by mood
+music,our-music,generate,Our own (generated),tools/download_all.py,generated 6 music loops,"6 simple background loops of 48 seconds: calm, upbeat, lofi, tech, cinematic, corporate"
 music,pixabay-music,manual,Pixabay Content License,pixabay.com,MANUAL: https://pixabay.com/music/,Background music
 particles,effekseer,git,MIT,github.com/effekseer/Effekseer,cloned,"Particle runtime + sample effects (sparks, fire, magic, snow)"
 sound_effects,freesound-cc0,api,CC0 1.0,freesound.org (filtered to CC0),SKIPPED: set FREESOUND_TOKEN (free key) to enable,Sound effects library. Needs a free API token.
 sound_effects,kenney-audio,manual,CC0 1.0,kenney.nl,MANUAL: https://kenney.nl/assets?q=audio,"UI sounds, interface clicks, impacts"
+sound_effects,our-sfx,generate,Our own (generated),tools/download_all.py,generated 24 sound effects,"24 sound effects: whoosh, swoosh, pop, click, ding, chime, notification, riser, impact, hit, shutter, typing, glitch, heartbeat, drum roll, boing, sparkle, countdown, cash register, applause, rain"
 sound_effects,sonniss-gdc,manual,"Royalty-free, no attribution (read Sonniss licence)",sonniss.com,MANUAL: https://sonniss.com/gameaudiogdc,Tens of GB of pro sound effects. Download by hand into content/sound_effects/manual/
 stock,pexels-videos,api,Pexels License,pexels.com,SKIPPED: set PEXELS_API_KEY (free key) to enable,"Sample stock clips. For the real product, search Pexels from inside the editor instead of bundling clips."
 stock,pixabay-videos,api,Pixabay Content License,pixabay.com,SKIPPED: set PIXABAY_API_KEY (free key) to enable,Overlays and backgrounds. Pixabay does not allow mass downloading: keep per_query small.
 transitions,gl-transitions,git,"MIT (per-file, check header)",github.com/gl-transitions,cloned,"GLSL transitions: fades, wipes, zooms, swirls, cube, doorway, pixelize, ripple, burn and ~100 more"
+effects,our-packs,generated,Our own (GPL-3.0-or-later),tools/make-packs.mjs,generated,"41 effects in 80s Retro, Beauty, Cinematic and Trending"
+filters,our-packs,generated,Our own (GPL-3.0-or-later),tools/make-packs.mjs,generated,"31 colour filters"
+titles,our-packs,generated,Our own (GPL-3.0-or-later),tools/make-packs.mjs,generated,"15 title styles"
+transitions,our-packs,generated,Our own (GPL-3.0-or-later),tools/make-packs.mjs,generated,"9 transitions (MIT header in each file)"

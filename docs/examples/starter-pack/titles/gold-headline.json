@@ -1,0 +1,5 @@
+{
+  "name": "Gold Headline",
+  "sample": "Gold Headline",
+  "style": { "font": "Montserrat", "size": 120, "bold": true, "color": "#ffd36b", "stroke": "#3a2400", "strokeWidth": 6, "shadow": 0.6, "letterSpacing": 2, "animIn": "letters_rise", "animOut": "fade", "animDuration": 0.8 }
+}

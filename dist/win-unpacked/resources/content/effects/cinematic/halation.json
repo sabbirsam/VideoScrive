@@ -1,0 +1,30 @@
+{
+  "name": "Halation",
+  "category": "Cinematic",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "params": [
+    [
+      "amount",
+      "Amount",
+      0,
+      1,
+      0.6
+    ],
+    [
+      "radius",
+      "Radius",
+      4,
+      60,
+      22
+    ],
+    [
+      "threshold",
+      "Highlights from",
+      0.3,
+      0.95,
+      0.6
+    ]
+  ],
+  "glsl": "vec4 C(vec2 q){return T(clamp(q,.0005,.9995));}\nvec4 fx(vec2 uv){vec4 b=C(uv);float a1=0.,a2=0.;for(int i=0;i<60;i++){float f=float(i)+.5,a=f*2.39996,k=sqrt(f/60.);vec2 d=vec2(cos(a),sin(a))*k*u_radius*S/res;a1+=smoothstep(u_threshold,1.,L(C(uv+d).rgb));a2+=smoothstep(u_threshold,1.,L(C(uv+d*2.4).rgb));}a1/=60.;a2/=60.;float own=smoothstep(u_threshold,1.,L(b.rgb));vec3 h=vec3(1.,.27,.08)*a1*1.2+vec3(1.,.12,.04)*a2*.7;b.rgb=1.-(1.-b.rgb)*(1.-min(h*(1.-own*.75)*u_amount,1.));return b;}"
+}

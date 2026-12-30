@@ -1,0 +1,12 @@
+{
+  "name": "Clean Bright",
+  "category": "Beauty",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "props": {
+    "exposure": 0.14,
+    "highlights": -0.14,
+    "shadows": 0.16,
+    "vibrance": 0.12
+  }
+}

@@ -1,0 +1,12 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; media-src 'self' blob: mediastream:">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:transparent;-webkit-app-region:drag;cursor:move}
+video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1);display:block;background:#111}
+.circle video{border-radius:50%;box-shadow:0 0 0 4px #ffb020 inset}
+.rounded video{border-radius:18%}
+#msg{position:absolute;inset:0;display:none;place-items:center;text-align:center;color:#fff;font:600 13px 'Segoe UI';padding:14px;background:#1b1b24;border-radius:50%}
+</style></head>
+<body><video id="v" autoplay muted playsinline></video><div id="msg"></div>
+<script src="rec-camera.js"></script></body></html>

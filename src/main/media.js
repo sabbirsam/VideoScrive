@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { audioMix, soundChain } from '../core/audio.js';
+import { audioMix, soundChain, reverbOf, reverbGraph } from '../core/audio.js';
 
 let FF = 'ffmpeg', DIR = '.', MODELS = '.';
 export function setup({ ffmpeg, dataDir, models }) { FF = ffmpeg; DIR = path.join(dataDir, 'generated'); MODELS = models || path.join(dataDir, 'models'); fs.mkdirSync(DIR, { recursive: true }); fs.mkdirSync(MODELS, { recursive: true }); }
@@ -24,6 +24,21 @@ export function run(args, { cwd, onLine, raw, ok = false, signal } = {}) {
 const progress = (total, cb) => (l) => { const m = /time=(\d+):(\d+):([\d.]+)/.exec(l); if (m && total) cb?.(Math.min(1, (+m[1] * 3600 + +m[2] * 60 + +m[3]) / total)); };
 
 const IMG = /\.(png|jpe?g|webp|bmp|tiff?|avif|jxl)$/i;
+// Every sound track of a file, in the order FFmpeg counts them (0:a:N).
+export function audioStreams(err) {
+  const out = []; let s = null;
+  for (const line of err.split(/\r?\n/)) {
+    if (/^\s*Stream #/.test(line)) {
+      const m = /Stream #\d+:\d+(?:\[\w+\])?(?:\((\w+)\))?.*?: Audio: (.*)$/.exec(line); s = null; if (!m) continue;
+      const layout = /Hz, ([^,]+)/.exec(m[2])?.[1].trim() || '', channels = { mono: 1, stereo: 2 }[layout] || (/^(\d+) channels/.exec(layout) ? parseInt(layout, 10) : /^(\d+)\.(\d+)/.exec(layout)?.slice(1).reduce((t, x) => t + +x, 0) || (layout === 'quad' ? 4 : 0));
+      out.push((s = { index: out.length, channels, ...(m[1] && m[1] !== 'und' && { language: m[1] }) }));
+    } else if (s) {
+      const t = /^\s+(title|handler_name)\s*:\s*(.*\S)/.exec(line);
+      if (t && !/^(Sound|Core Media Audio|Sound Media )Handler$|^SoundHandle/i.test(t[2]) && (t[1] === 'title' || !s.title)) s.title = t[2];
+    }
+  }
+  return out;
+}
 export function parseProbe(err, file) {
   const d = /Duration: (\d+):(\d+):([\d.]+)/.exec(err);
   const v = err.split(/\r?\n/).find((l) => /Stream #.*Video:/.test(l) && !/attached pic/.test(l)), a = /Stream #.*Audio:/.test(err);
@@ -35,7 +50,7 @@ export function parseProbe(err, file) {
   if (rot) [w, h] = [h, w];
   const duration = d ? +d[1] * 3600 + +d[2] * 60 + +d[3] : 0;
   const image = !!v && (IMG.test(file) || (!duration && !a));
-  return { kind: image ? 'image' : v ? 'video' : 'audio', name: path.basename(file), path: file, duration: image ? 0 : duration, width: w, height: h, fps: fps ? +fps[1] : 0, hasAudio: a && !image };
+  return { kind: image ? 'image' : v ? 'video' : 'audio', name: path.basename(file), path: file, duration: image ? 0 : duration, width: w, height: h, fps: fps ? +fps[1] : 0, hasAudio: a && !image, ...(a && !image && { audioStreams: audioStreams(err) }) };
 }
 export async function probe(file) {
   if (!path.isAbsolute(file) || !fs.existsSync(file) || !fs.statSync(file).isFile()) throw new Error('File not found: ' + file);
@@ -140,9 +155,12 @@ export function speechParts(total, pauses, max = 28) {
   while (total - at > max) { const fit = pauses.map((p) => Math.min((p.start + p.end) / 2, p.end - 0.05)).filter((x) => x > at + 4 && x <= at + max), cut = fit.length ? fit.at(-1) : at + max; parts.push([at, cut]); at = cut; }
   if (total - at > 0.05) parts.push([at, total]); return parts;
 }
-export async function fixRecording(f) { const out = f.replace(/\.webm$/, '-fixed.webm'); await run(['-i', f, '-c', 'copy', out]); fs.rmSync(f, { force: true }); return probe(out); }
+// Remux so the recording seeks well. H.264 from the recorder goes in Matroska (WebM only allows VP8/VP9/AV1).
+// Remuxes a fresh recording (proper index and length). An H.264 recording also gets correct BT.709 studio-range colour
+// labels in the file, so players neither guess the colours nor fall back to slow decoding.
+export async function fixRecording(f) { const out = f.replace(/\.(webm|mkv)$/, '-fixed.$1'); await run(['-i', f, '-c', 'copy', ...(/\.mkv$/i.test(f) ? ['-color_range', 'tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709'] : []), out]); try { fs.rmSync(f, { force: true }); } catch {} return probe(out); }
 export function saveRecording(bytes, ext) {
-  if (!/^(webm|wav|png|jpg)$/.test(ext)) throw new Error('Unsupported recording type');
+  if (!/^(webm|mkv|wav|png|jpg)$/.test(ext)) throw new Error('Unsupported recording type');
   const f = path.join(DIR, `rec-${Date.now()}.${ext}`); fs.writeFileSync(f, Buffer.from(bytes)); return f;
 }
 
@@ -151,17 +169,19 @@ const X264 = ['-c:v', 'libx264', '-crf', '16', '-preset', 'veryfast', '-pix_fmt'
 // The sound of a whole file with a clip's voice, noise and channel settings, so the preview matches the export. Made once per setting.
 const making = new Map();
 export function soundFile({ file, ...c }) {
-  const chain = soundChain(c); if (!chain.length) throw new Error('Nothing to do'); const st = fs.statSync(file), out = path.join(DIR, `sound-${crypto.createHash('sha1').update([file, st.size, st.mtimeMs, ...chain].join('|')).digest('hex').slice(0, 20)}.flac`);
-  if (!making.has(out)) making.set(out, (async () => { if (fs.existsSync(out)) return out; const part = out.replace('.flac', '.part.flac'); await run(['-y', '-i', file, '-vn', '-map', '0:a:0', '-af', ['aresample=48000', 'aformat=sample_fmts=fltp:channel_layouts=stereo', ...chain].join(','), '-c:a', 'flac', '-compression_level', '1', part]); fs.renameSync(part, out); return out; })().finally(() => making.delete(out)));
+  const chain = soundChain(c), r = reverbOf(c), stream = Math.max(0, Math.trunc(Number(c.audioStream) || 0)); if (!chain.length && !r && !stream) throw new Error('Nothing to do'); const st = fs.statSync(file), out = path.join(DIR, `sound-${crypto.createHash('sha1').update([file, st.size, st.mtimeMs, ...chain, r ? `${r.path}|${r.mix}` : '', ...(stream ? [`stream ${stream}`] : [])].join('|')).digest('hex').slice(0, 20)}.flac`);
+  const base = ['aresample=48000', 'aformat=sample_fmts=fltp:channel_layouts=stereo', ...chain];
+  const graph = r ? ['-i', r.path, '-filter_complex', `[0:a:${stream}]${[...base, reverbGraph(r, 'p', '[1:a]')].join(',')}[o]`, '-map', '[o]'] : ['-map', `0:a:${stream}`, '-af', base.join(',')];
+  if (!making.has(out)) making.set(out, (async () => { if (fs.existsSync(out)) return out; const part = out.replace('.flac', '.part.flac'); await run(['-y', '-i', file, '-vn', ...graph, '-c:a', 'flac', '-compression_level', '1', part]); fs.renameSync(part, out); return out; })().finally(() => making.delete(out)));
   return making.get(out);
 }
-export async function processMedia(kind, file, { start = 0, duration, factor = 2, strength = 12, box } = {}, onProgress) {
+export async function processMedia(kind, file, { start = 0, duration, factor = 2, strength = 12, box, edges = 'zoom', tripod = false } = {}, onProgress) {
   const id = `${kind}-${Date.now()}`, cut = ['-ss', String(start), ...(duration ? ['-t', String(duration)] : []), '-i', file], line = { onLine: progress(duration, onProgress), cwd: DIR };
   const mp4 = path.join(DIR, id + '.mp4');
   if (kind === 'reverse') { if (duration > 120) throw new Error('Reverse works on up to 2 minutes at a time. Split the clip first.'); const info = await probe(file); await run([...cut, ...(info.kind === 'audio' ? ['-vn'] : ['-vf', 'reverse']), ...(info.hasAudio ? ['-af', 'areverse'] : []), ...X264, mp4], line); return mp4; }
   if (kind === 'audio') { const f = path.join(DIR, id + '.wav'); await run([...cut, '-vn', '-c:a', 'pcm_s16le', f], line); return f; }
   if (kind === 'denoise') { const f = path.join(DIR, id + '.wav'); await run([...cut, '-vn', '-af', `highpass=f=70,afftdn=nr=${strength}:nf=-35:tn=1`, f], line); return f; }
-  if (kind === 'proxy') { await run(['-i', file, '-vf', "scale=-2:'min(720,ih)'", '-c:v', 'libx264', '-crf', '23', '-preset', 'ultrafast', '-g', '15', '-pix_fmt', 'yuv420p', '-c:a', 'aac', mp4], line); return mp4; }
+  if (kind === 'proxy') { await run(['-i', file, '-map', '0:v:0', '-map', '0:a:0?', '-vf', "scale=-2:'min(720,ih)'", '-c:v', 'libx264', '-crf', '23', '-preset', 'ultrafast', '-g', '15', '-pix_fmt', 'yuv420p', '-c:a', 'aac', mp4], line); return mp4; }
   if (kind === 'freeze') { const f = path.join(DIR, id + '.png'); await run(['-ss', String(start), '-i', file, '-frames:v', '1', f], { cwd: DIR }); return f; }
   // Voices usually sit in the middle of a stereo mix, so subtracting the sides removes them. Bass is kept from the original.
   if (kind === 'vocals') { const f = path.join(DIR, id + '.wav'); await run([...cut, '-vn', '-filter_complex', '[0:a]aformat=channel_layouts=stereo,asplit[a][b];[a]lowpass=f=160[l];[b]pan=stereo|c0=c0-c1|c1=c1-c0,highpass=f=160[h];[l][h]amix=inputs=2:normalize=0,alimiter=limit=0.97:level=0[o]', '-map', '[o]', '-c:a', 'pcm_s16le', f], line); const l = await loudness(f); if (l == null || l < -50) { fs.rmSync(f, { force: true }); throw new Error('This sound is mono, so the voice cannot be separated from the music'); } return f; }
@@ -172,8 +192,10 @@ export async function processMedia(kind, file, { start = 0, duration, factor = 2
   if (kind === 'stabilize') {
     const trf = id + '.trf';
     try {
-      await run([...cut, '-an', '-vf', `vidstabdetect=shakiness=6:result=${trf}`, '-f', 'null', '-'], { cwd: DIR, onLine: progress(duration, (x) => onProgress?.(x / 2)) });
-      await run([...cut, '-vf', `vidstabtransform=input=${trf}:smoothing=${Math.round(strength * 2)}:optzoom=1,unsharp=5:5:0.4`, ...X264, mp4], { cwd: DIR, onLine: progress(duration, (x) => onProgress?.(0.5 + x / 2)) });
+      // Pass 1 measures the camera motion; pass 2 smooths it. Edges: zoom in to hide them, fill from nearby frames, or leave black.
+      const shaky = Math.min(10, Math.max(1, Math.round(3 + strength / 4))), tp = tripod ? ':tripod=1' : '';
+      await run([...cut, '-an', '-vf', `vidstabdetect=shakiness=${shaky}:accuracy=15:stepsize=6${tp}:result=${trf}`, '-f', 'null', '-'], { cwd: DIR, onLine: progress(duration, (x) => onProgress?.(x / 2)) });
+      await run([...cut, '-vf', `vidstabtransform=input=${trf}:smoothing=${tripod ? 0 : Math.round(strength * 2)}${tp}:optzoom=${edges === 'zoom' ? 1 : 0}:crop=${edges === 'fill' ? 'keep' : 'black'}:interpol=bicubic,unsharp=5:5:0.4`, ...X264, mp4], { cwd: DIR, onLine: progress(duration, (x) => onProgress?.(0.5 + x / 2)) });
     } finally { fs.rmSync(path.join(DIR, trf), { force: true }); }
     return mp4;
   }
@@ -239,7 +261,7 @@ export async function openEncoder({ project, width, height, fps, duration, forma
   if (!gif) await renderAudio(project, duration, wav);
   const args = ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', compact ? 'nv12' : 'rgba', '-s', `${width}x${height}`, '-r', String(fps), '-i', 'pipe:0'];
   if (gif) args.push('-filter_complex', "[0:v]split[a][b];[a]palettegen[p];[b][p]paletteuse=dither=sierra2_4a", '-an');
-  else args.push('-i', wav, '-map', '0:v', '-map', '1:a', '-vf', compact ? 'setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709' : 'scale=out_color_matrix=bt709:out_range=tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', ...videoArgs(format, quality, hw), ...audioArgs(format), '-shortest', ...(out.endsWith('.mp4') || out.endsWith('.mov') ? ['-movflags', '+faststart'] : []));
+  else args.push('-i', wav, '-map', '0:v', '-map', '1:a', '-vf', compact ? 'setparams=range=tv:colorspace=bt709:color_primaries=bt709:color_trc=bt709' : 'scale=out_color_matrix=bt709:out_range=tv', '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv', ...videoArgs(format, quality, hw && !(format === 'mp4_h264' && Math.max(width, height) > 4096)), ...(width * height > 9e6 ? (format === 'mp4_h264' ? ['-rc-lookahead', '10', '-threads', '8'] : format === 'mp4_h265' ? ['-x265-params', 'pools=8:rc-lookahead=10'] : []) : []), ...audioArgs(format), '-shortest', ...(out.endsWith('.mp4') || out.endsWith('.mov') ? ['-movflags', '+faststart'] : []));
   const part = out.replace(/(\.\w+)$/, '.part$1');
   const c = track(spawn(FF, [...args, part], { windowsHide: true })), e = { c, err: '', out, part, wav, hw };
   c.stderr.on('data', (d) => { e.err = (e.err + d).slice(-2000); }); c.stdin.on('error', () => {});
@@ -259,6 +281,7 @@ export async function importSequence(first, fps) {
   const out = path.join(DIR, `sequence-${Date.now()}.mp4`), safe = (s) => s.replace(/%/g, '%%'); await run(['-framerate', String(fps), '-start_number', String(+m[2]), '-i', path.join(safe(dir), `${safe(m[1])}%0${m[2].length}d${m[3]}`), '-frames:v', String(n), '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-c:v', 'libx264', '-crf', '12', '-preset', 'fast', '-pix_fmt', 'yuv420p', out]); return out;
 }
 export const dir = () => DIR;
+export const ffmpegPath = () => FF;
 export async function writeFrame(id, bytes) {
   const e = encoders.get(id);
   if (!e) throw new Error('Export was stopped');

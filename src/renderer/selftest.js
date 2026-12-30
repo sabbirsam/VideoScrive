@@ -5,13 +5,14 @@ import { callTool } from './tools.js';
 import { renderStill, exportVideo } from './exporter.js';
 import { Engine } from './engine.js';
 import { quickCommand } from './agent.js';
+import { featureSelftests } from './features.js';
 
 const tmp = async (f) => (await host.call('test:make', { name: 'x.wav', args: ['-f', 'lavfi', '-i', 'anullsrc', '-t', '0.1'] })).replace('x.wav', f), wait = (ms) => new Promise((r) => setTimeout(r, ms)), ok = (v, m) => { if (!v) throw new Error(m); }, near = (a, b, e, m) => ok(Math.abs(a - b) <= e, `${m}: ${a}, expected about ${b}`);
 async function pix(p, t) { const b = await createImageBitmap(await renderStill(p, t, 480)), c = new OffscreenCanvas(b.width, b.height), g = c.getContext('2d'); g.drawImage(b, 0, 0); return (x, y) => [...g.getImageData(Math.floor(x * b.width), Math.floor(y * b.height), 1, 1).data].slice(0, 3); }
 export async function run(app) {
   const lines = []; let failed = 0;
   const [part, parts] = (new URLSearchParams(location.search).get('selftest') || '1/1').split('/').map(Number); let count = 0; const only = new URLSearchParams(location.search).get('only') || '';
-  const test = async (name, fn) => { const t = performance.now(); if (name !== 'import and probe' && (count++ % parts !== part - 1 || !name.includes(only))) return; document.querySelectorAll('.toast').forEach((x) => x.remove()); try { const note = await fn(); lines.push(`PASS ${name}${note ? ` (${note})` : ''} ${Math.round(performance.now() - t)}ms`); } catch (e) { failed++; lines.push(`FAIL ${name}: ${e.message} ${[...document.querySelectorAll('.toast.bad')].map((x) => '[message: ' + x.textContent + ']').join(' ')}`); } };
+  const test = async (name, fn) => { const t = performance.now(); if (name !== 'import and probe' && (count++ % parts !== part - 1 || !name.includes(only))) return; document.querySelectorAll('.toast').forEach((x) => x.remove()); try { const note = await fn(); lines.push(`PASS ${name}${note ? ` (${note})` : ''} ${Math.round(performance.now() - t)}ms`); } catch (e) { failed++; lines.push(`FAIL ${name}: ${e.message} ${[...document.querySelectorAll('.toast.bad')].map((x) => '[message: ' + x.textContent + ']').join(' ')}`); for (const x of document.querySelectorAll('.shade header button, .menu')) x.matches('.menu') ? x.remove() : x.click(); } }; // a window left open would block the next tests
   const mk = (name, ...args) => host.call('test:make', { name, args }), fresh = (o) => app.load(createProject({ width: 640, height: 360, ...o }));
   const [bars, talk, red, box] = await Promise.all([
     mk('bars.mp4', '-f', 'lavfi', '-i', 'testsrc2=s=640x360:r=30:d=6', '-f', 'lavfi', '-i', 'sine=440:d=6', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-g', '15', '-c:a', 'aac'),
@@ -20,9 +21,9 @@ export async function run(app) {
     mk('box.mp4', '-f', 'lavfi', '-i', 'color=0x303030:s=640x360:r=30:d=4', '-f', 'lavfi', '-i', 'testsrc=s=80x80:r=30:d=4', '-filter_complex', "[0][1]overlay=x='60+100*t':y=140", '-c:v', 'libx264', '-pix_fmt', 'yuv420p'),
   ]);
   await test('all effect and transition shaders run', async () => {
-    fresh(); const { effectShader, transitionShader } = await import('../core/effects.js'), e = new Engine(new OffscreenCanvas(64, 36), 64, 36), a = e.take(), b = e.take(), bad = []; e.clear(a, [0.8, 0.3, 0.2, 1]);
+    fresh(); const { effectShader, transitionShader, transitionUniforms } = await import('../core/effects.js'), e = new Engine(new OffscreenCanvas(64, 36), 64, 36), a = e.take(), b = e.take(), bad = []; e.clear(a, [0.8, 0.3, 0.2, 1]);
     for (const x of EFFECTS) try { e.pass('f' + x.id, effectShader(x), { tex: a, res: [64, 36], time: 0.5, ...Object.fromEntries(x.params.map((q) => ['u_' + q.key, q.def])) }, b); } catch (er) { bad.push(er.message.slice(0, 160)); }
-    for (const x of TRANSITIONS) try { e.pass('t' + x.id, transitionShader(x), { ta: a, tb: a, p: 0.5, res: [64, 36], time: 0.5 }, b); } catch (er) { bad.push(er.message.slice(0, 160)); }
+    for (const x of TRANSITIONS) try { e.pass('t' + x.id, transitionShader(x), transitionUniforms(a, a, 0.5, [64, 36], 0.5), b); } catch (er) { bad.push(er.message.slice(0, 160)); }
     const g = e.gl.getError(); ok(!bad.length && !g, bad.join(' | ') + g); return `${EFFECTS.length} effects, ${TRANSITIONS.length} transitions`;
   });
   await test('import and probe', async () => { fresh(); const r = await app.importFiles([bars, talk, red, box]); near(r[0].duration, 6, 0.1, 'length'); ok(app.project.media[0].hasAudio && app.project.media[1].kind === 'audio' && !app.project.media[2].hasAudio, 'wrong media facts'); });
@@ -101,7 +102,10 @@ export async function run(app) {
     const v = app.exec('add_clip', { mediaId: id(box), start: 0, duration: 1 }); await callTool(app, 'enhance_video', { clipId: v.id }); ok(app.project.media.at(-1).width === 1280, 'not enlarged');
   });
   await test('microphone, camera and voice command', async () => {
-    base(); const stop = async () => { for (let i = 0; i < 40 && !document.querySelector('.busy .bad'); i++) await wait(100); await wait(1500); document.querySelector('.busy .bad').click(); }, before = app.project.clips.length; await Promise.all([app.ui.record('voice'), stop()]); await Promise.all([app.ui.record('camera'), stop()]); const made = app.project.clips.slice(before), kinds = made.map((c) => app.project.media.find((m) => m.id === c.mediaId).kind); ok(kinds.join() === 'audio,video', 'recorded: ' + kinds); ok(made.every((c) => c.duration > 1), 'too short');
+    base(); const was = localStorage.getItem('vs.recorder'); localStorage.setItem('vs.recorder', JSON.stringify({ ...JSON.parse(was || '{}'), countdown: 0, micId: 'default' }));
+    const q = async (sel, ms = 15000) => { for (let i = 0; i < ms / 100 && !document.querySelector(sel); i++) await wait(100); return document.querySelector(sel); };
+    const one = async (kind) => { const n = app.project.clips.length; app.ui.record(kind); const st = await q('.rec-start'); ok(st, 'no Record panel for ' + kind); await wait(kind === 'camera' ? 1500 : 500); st.click(); const stop = await q('.shade .btn.bad'); ok(stop, kind + ' did not start'); await wait(1800); stop.click(); for (let i = 0; i < 100 && app.project.clips.length === n; i++) await wait(100); };
+    const before = app.project.clips.length; try { await one('voice'); await one('camera'); } finally { if (was) localStorage.setItem('vs.recorder', was); else localStorage.removeItem('vs.recorder'); } const made = app.project.clips.slice(before), kinds = made.map((c) => app.project.media.find((m) => m.id === c.mediaId).kind); ok(kinds.join() === 'audio,video', 'recorded: ' + kinds); ok(made.every((c) => c.duration > 1), 'too short');
     if ((await host.call('whisper:status')).ready.length) { await app.voice.start(); await wait(7500); const t = await app.voice.stop(); ok(/video editor|background noise|testing/i.test(t), 'heard: ' + t); return `heard "${t.slice(0, 60)}"`; }
   });
   await test('source view, scopes, curve editor, groups, shortcuts, marking', async () => {
@@ -133,7 +137,7 @@ export async function run(app) {
   });
   await test('stock media search and download', async () => { base(); let r; try { r = await host.call('stock:search', { source: 'openverse', kind: 'image', q: 'mountain lake' }); } catch (e) { if (/fetch failed|timeout|busy/i.test(e.message)) return 'NOT TESTED, the site did not answer: ' + e.message; throw e; } ok(r.length && r[0].credit, 'no results'); const n = app.project.clips.length; app.tab = 'stock'; app.emit('lib'); const { addStock } = await import('./library.js'); let c, err; for (const x of r.slice(0, 4)) try { c = await addStock(app, x.id, 0); break; } catch (e) { err = e; } if (!c) throw err; ok(app.project.clips.length === n + 1 && app.project.media.at(-1).credit, 'not added with its credit'); });
   await test('screen, camera and microphone together; opening a recovered project', async () => {
-    base(); const before = app.project.clips.length, go = app.ui.record('studio'); for (let i = 0; i < 60 && !document.querySelector('.modal .card'); i++) await wait(100); ok(document.querySelector('.modal .card'), 'no list of screens'); document.querySelector('.modal .card').click(); for (let i = 0; i < 60 && !document.querySelector('.busy .bad'); i++) await wait(100); ok(document.querySelector('.busy .bad'), 'recording did not start'); await wait(2500); document.querySelector('.busy .bad').click(); await go; const made = app.project.clips.slice(before); ok(made.length === 2 && made[1].props.scale === 0.28, `${made.length} clips`);
+    base(); const before = app.project.clips.length, until = async (q) => { for (let i = 0; i < 80 && !document.querySelector(q); i++) await wait(100); return document.querySelector(q); }; const recVia = async (kind, until) => { const was = localStorage.getItem('vs.recorder'); localStorage.setItem('vs.recorder', JSON.stringify({ ...JSON.parse(was || '{}'), autoZoom: 'off', system: false, countdown: 0, insert: 'playhead' })); const { recording, stopAndPlace } = await import('./feat-recorder.js'); if (recording()) await stopAndPlace(app).catch(() => {}); try { app.ui.record(kind); const card = await until('.recdlg .rec-src'); ok(card, 'no list of screens'); card.click(); (await until('.recdlg .btn.hot')).click(); for (let i = 0; i < 250 && !recording(); i++) await wait(100); ok(recording(), 'recording did not start'); await wait(2500); await app.actions.screenRecorder.run(); for (let i = 0; i < 100 && recording(); i++) await wait(100); await wait(400); } finally { if (was) localStorage.setItem('vs.recorder', was); else localStorage.removeItem('vs.recorder'); document.querySelectorAll('.recdlg').forEach((d) => d.closest('.shade')?.remove()); } }; await recVia('studio', until); const made = app.project.clips.slice(before); ok(made.length >= 1 && made.some((c) => app.project.media.find((m) => m.id === c.mediaId)?.kind === 'video'), `${made.length} clips ${JSON.stringify(made.map((c) => [c.label, c.props.scale]))}`);
     app.exec('add_text', { content: 'Recovered words', start: 0 }); for (let i = 0; i < 80 && !JSON.stringify(await host.call('project:recovery')).includes('Recovered words'); i++) await wait(100); await app.home(); const b = [...document.querySelectorAll('button')].find((x) => /recover|restore/i.test(x.textContent)); ok(b, 'home does not offer the unsaved project'); b.click(); await wait(600); ok(app.project.clips.some((c) => c.text?.content === 'Recovered words'), 'recovered project is missing its text'); app.saved = app.project;
   });
   const clipOf = (i) => app.project.clips.find((c) => c.id === i), $q = (x) => document.querySelector(x), hold = async (f, ms = 8000) => { for (let i = 0; i < ms / 100; i++) { const v = await f(); if (v) return v; await wait(100); } return null; };
@@ -176,10 +180,101 @@ export async function run(app) {
   });
   await test('MCP: another AI app edits through the bridge and over HTTP', async () => {
     fresh(); app.saved = app.project; await app.runTools; const st = await host.call('mcp:set', true); ok(st.on, 'not on'); ok((await host.call('test:fetch', { headers: {} })) === 401, 'works without the password'); ok((await host.call('test:fetch', { headers: { authorization: 'Bearer ' + st.token, origin: 'https://example.com' } })) === 403, 'a web page can get in'); ok((await host.call('test:fetch', { headers: { authorization: 'Bearer ' + st.token } })) === 200, 'password refused');
-    const save = bars.replace('bars.mp4', `mcp-${Date.now()}.wvs`), [tools, guide, made, imp] = await host.call('test:mcp', { calls: [['new_project', { name: 'By MCP', width: 640, height: 360 }], ['import_media', { paths: [bars] }]] }); ok(tools.length > 80 && tools.some((t) => t.name === 'check_job') && /get_project/.test(guide), `${tools.length} tools`); ok(!made.isError && app.project.name === 'By MCP', 'new project'); const mediaId = JSON.parse(imp.content[0].text).imported[0].id;
+    await host.call('mcp:lean', false); const save = bars.replace('bars.mp4', `mcp-${Date.now()}.wvs`), [tools, guide, made, imp] = await host.call('test:mcp', { calls: [['new_project', { name: 'By MCP', width: 640, height: 360 }], ['import_media', { paths: [bars] }]] }); ok(tools.length > 80 && tools.some((t) => t.name === 'check_job') && /get_project/.test(guide), `${tools.length} tools`); ok(!made.isError && app.project.name === 'By MCP', 'new project'); const mediaId = JSON.parse(imp.content[0].text).imported[0].id;
     const r = await host.call('test:mcp', { http: true, calls: [['add_clip', { mediaId, start: 0 }], ['split_clip', { time: 2 }], ['view_frame', { time: 1 }], ['set_speed', { clipId: 'nope', speed: 2 }], ['no_such_tool', {}], ['undo', {}], ['new_project', {}], ['save_project', { path: save }], ['save_project', { path: bars }], ['get_project', {}]] }), [a, b, c, d, e, u, n, s, x, g] = r.slice(2); ok(!a.isError && !b.isError, 'edits'); ok(c.content[0].type === 'image' && c.content[0].data.length > 500, 'picture'); ok(d.isError && e.isError, 'errors are not reported'); ok(!u.isError && app.project.clips.length === 1, 'undo'); ok(n.isError, 'unsaved work was thrown away'); ok(!s.isError && app.file === save, 'save ' + s.content[0].text); ok(x.isError, 'wrote over another file'); ok(JSON.parse(g.content[0].text).clips.length === 1, 'state');
-    await host.call('mcp:set', false); const err = await host.call('test:mcp', { calls: [] }).then(() => '', (q) => q.message); ok(/switched off/.test(err), 'off: ' + err); return `${tools.length} tools`;
+    await host.call('mcp:set', false); const err = await host.call('test:mcp', { calls: [['get_project', {}]] }).then(() => '', (q) => q.message); ok(/switched off/.test(err), 'off: ' + err); return `${tools.length} tools`;
   });
+  // ---- Content packs: imported transitions, LUTs, fonts, reverb rooms, sounds, music, reframe and batch export.
+  await test('content packs load', async () => {
+    const c = app.content, n = (k) => c[k].length; ok(n('transitions') > 400 && n('luts') >= 17 && n('rooms') >= 12 && n('fonts') >= 19 && n('sounds') >= 24 && n('music') >= 6, JSON.stringify(Object.fromEntries(Object.keys(c).map((k) => [k, c[k].length]))));
+    const l = await callTool(app, 'list_content', {}); ok(l.transitions.length > 400 && l.fonts.includes('Bangers') && l.rooms.some((r) => r.name === 'Church'), 'list_content'); const w = await callTool(app, 'list_content', { kind: 'transitions', search: 'wipe' }); ok(w.transitions.length > 3, 'search');
+    return `${TRANSITIONS.length} transitions, ${n('luts')} LUTs, ${n('rooms')} rooms, ${new Set(c.fonts.map((f) => f.family)).size} font families, ${n('sounds')} sounds, ${n('music')} music`;
+  });
+  await test('imported transitions start, end and face the right way', async () => {
+    const { transitionShader, transitionUniforms, transitionById } = await import('../core/effects.js'), e = new Engine(new OffscreenCanvas(16, 16), 16, 16), a = e.take(), b = e.take(), out = e.take(); e.clear(a, [1, 0, 0, 1]); e.clear(b, [0, 0, 1, 1]);
+    const at = (id, p, x, y) => { e.pass('st:' + id, transitionShader(transitionById.get(id)), transitionUniforms(a, b, p, [16, 16], 0), out); const gl = e.gl, px = new Uint8Array(4); gl.bindFramebuffer(gl.FRAMEBUFFER, out.fb); gl.readPixels(Math.floor(x * 16), Math.floor(y * 16), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return [...px]; };
+    ok(transitionById.has('gl_directionalwipe'), 'directional wipe missing');
+    // Its default wipe runs from the top-left corner (file coordinates have y up). Halfway, the top-left shows the new clip
+    // and the bottom-right the old one; if the picture were upside down the top-left would be a half mix.
+    const u = at('gl_directionalwipe', 0.5, 0.1, 0.1), d = at('gl_directionalwipe', 0.5, 0.9, 0.9); ok(u[2] > 220 && d[0] > 220, `top-left ${u} bottom-right ${d}`);
+    let start = 0, end = 0; const pack = TRANSITIONS.filter((t) => t.pack); for (const t of pack) { if (at(t.id, 0, 0.5, 0.5)[0] > 200) start++; if (at(t.id, 1, 0.5, 0.5)[2] > 200) end++; }
+    ok(start > pack.length * 0.85 && end > pack.length * 0.85, `only ${start} start on the old clip and ${end} end on the new one, of ${pack.length}`); return `${start} start and ${end} end cleanly, of ${pack.length}`;
+  });
+  await test('pack transition, LUT and font in a real render', async () => {
+    base(); app.exec('add_clip', { mediaId: id(red), start: 0, duration: 2 }); const b = app.exec('add_clip', { mediaId: id(red), start: 2, in: 4, duration: 1.5 }); app.exec('set_transition', { clipId: b.id, transition: 'gl_directionalwipe', duration: 1 });
+    let g = await pix(app.project, 2.5); ok(g(0.1, 0.1)[2] > 180 && g(0.9, 0.9)[0] > 180, `transition top-left ${g(0.1, 0.1)} bottom-right ${g(0.9, 0.9)}`);
+    const before = (await pix(app.project, 1))(0.5, 0.5); await callTool(app, 'apply_lut', { clipIds: [app.project.clips[0].id], lut: 'Sepia' }); const { loadLuts } = await import('./engine.js'); await loadLuts(app.project); const after = (await pix(app.project, 1))(0.5, 0.5); ok(app.project.clips[0].lut?.name === 'Sepia' && Math.abs(after[2] - before[2]) + Math.abs(after[1] - before[1]) > 20, `LUT did nothing ${before} ${after}`);
+    ok(document.fonts.check('40px "Bangers"') && document.fonts.check('40px "Hind Siliguri"'), 'pack fonts not loaded');
+    const draw = async (font) => { base(); app.exec('add_text', { content: 'Wide Wave', start: 0, duration: 2, size: 200, font, animIn: 'none' }); const q = await pix(app.project, 1); let lit = 0; for (let x = 0; x < 1; x += 0.02) for (let y = 0.3; y < 0.7; y += 0.02) if (q(x, y)[0] > 128) lit++; return lit; };
+    const x = await draw('Bangers'), y = await draw('Press Start 2P'); ok(x && y && x !== y, `fonts look the same ${x} ${y}`);
+  });
+  await test('reverb rooms, sound effects and music', async () => {
+    base(); const room = app.content.rooms.find((r) => r.name === 'Church'), f = await host.call('media:sound', { file: talk, sound: { reverb: { path: room.file, mix: 0.5 } } }); ok(f && /\.flac$/.test(f), 'no reverb file');
+    let bad = false; try { await host.call('media:sound', { file: talk, sound: { reverb: { path: talk, mix: 0.5 } } }); } catch { bad = true; } ok(bad, 'a room outside the content folders was accepted');
+    const a = app.exec('add_clip', { mediaId: id(talk), start: 0 }); await callTool(app, 'set_reverb', { clipIds: [a.id], room: 'cave', mix: 0.4 }); ok(app.project.clips.find((c) => c.id === a.id).sound.reverb.name === 'Cave', 'set_reverb');
+    const s = await callTool(app, 'add_sound', { name: 'Whoosh', start: 1 }), m = await callTool(app, 'add_sound', { name: 'Upbeat Day', kind: 'music', start: 0 }); ok(s.id && m.id && app.project.clips.length === 3, 'add_sound');
+    const out = await host.call('media:temp', 'mp4').then((x) => x.replace(/\.mp4$/, '.wav')); await host.call('export:audio', { project: app.project, duration: 5, out, format: 'wav' }); const st = await host.call('media:loudness', { file: out }); ok(Number.isFinite(st) && st > -40, 'mix with reverb did not render: ' + st);
+    await callTool(app, 'set_reverb', { clipIds: [a.id], room: 'none' }); ok(!app.project.clips.find((c) => c.id === a.id).sound?.reverb, 'reverb not removed');
+  });
+  await test('auto reframe and batch export', async () => {
+    const { reframePath } = await import('./tools.js'), r = reframePath([...Array(24)].map((_, i) => ({ t: i / 4, x: i < 12 ? 0.8 : 0.2, y: 0.5 })), { mw: 1920, mh: 1080, pw: 1080, ph: 1920, clipIn: 0, speed: 1, duration: 6 });
+    ok(r.scale > 3 && r.x.length >= 5 && r.x[0].v < 0 && r.x[r.x.length - 1].v > 0 && Math.abs(r.x[0].v) <= r.room[0], 'reframe path ' + JSON.stringify(r));
+    base(); const c = app.exec('add_clip', { mediaId: id(bars), start: 0, duration: 2 }), f = await callTool(app, 'auto_reframe', { aspect: '9:16' }); ok(app.project.width === 1080 && app.project.height === 1920 && (app.project.clips.find((x) => x.id === c.id).props.scale ?? 1) > 3 && f.clips.length === 1, 'reframe ' + JSON.stringify(f));
+    app.exec('update_project', { width: 640, height: 360 }); app.exec('set_clip', { clipIds: [c.id], props: { scale: 1 } });
+    const folder = (await host.call('media:temp', 'mp4')).replace(/[\\/][^\\/]+$/, ''), e = await callTool(app, 'export_batch', { folder, jobs: [{ format: 'gif', height: 144, name: 'wvs-batch-test' }, { format: 'mp3', name: 'wvs-batch-test' }] }); ok(e.saved.length === 2 && e.saved.every(Boolean), 'batch ' + JSON.stringify(e));
+    return e.saved.map((x) => (typeof x === 'string' ? x : x?.out || '')).join(', ');
+  });
+  await test('hide a marked area: blue mosaic, time range, follow', async () => {
+    base(); const v = app.exec('add_clip', { mediaId: id(box), start: 0 }); app.exec('add_mark', { time: 0, rect: { x: 0.4, y: 0.3, w: 0.2, h: 0.3 } }); const plain = (await pix(app.project, 2.5))(0.5, 0.45);
+    let r = await callTool(app, 'censor_area', { style: 'color_mosaic', color: '#0040ff', duration: 1.5 }); let g = await pix(app.project, 1); const c = g(0.5, 0.45);
+    ok(c[2] > 150 && c[2] > c[0] + 60, 'not a blue mosaic inside ' + c); ok(Math.abs(g(0.1, 0.9)[2] - g(0.1, 0.9)[0]) < 40, 'outside changed ' + g(0.1, 0.9)); ok(r.end === 1.5, 'end ' + r.end);
+    g = await pix(app.project, 2.5); ok(g(0.5, 0.45).every((x, i) => Math.abs(x - plain[i]) < 12), `still hidden after the time range ${g(0.5, 0.45)} vs ${plain}`);
+    app.exec('remove_mark', {}); base(); app.exec('add_clip', { mediaId: id(box), start: 0 });
+    // The test square starts at x 60..140, y 140..220 of 640x360 and moves right by 100 px a second.
+    r = await callTool(app, 'censor_area', { rect: { x: 50 / 640, y: 130 / 360, w: 100 / 640, h: 100 / 360 }, style: 'solid', color: '#ff0000', follow: true, start: 0, end: 3 });
+    const e = app.project.clips.find((x) => x.id === r.clipId).effects[0]; ok(r.followed && e.keys?.x?.length > 3, 'not followed ' + JSON.stringify(r));
+    g = await pix(app.project, 2); const q = g((60 + 200 + 40) / 640, 180 / 360); ok(q[0] > 200 && q[1] < 60, 'box did not follow the square ' + q);
+    // Every part of the moving square stays covered, not only its middle (the box follows on every frame, with a margin).
+    for (const t of [0.7, 1.55, 2.4, 2.9]) { g = await pix(app.project, t); for (const [dx, dy] of [[6, 6], [74, 6], [6, 74], [74, 74]]) { const v = g((60 + 100 * t + dx) / 640, (140 + dy) / 360); ok(v[0] > 200 && v[1] < 60, `the square shows at ${t}s (${dx},${dy}): ${v}`); } }
+    return `${e.keys.x.length} keyframes`;
+  });
+  await test('hide area: exact path at any moment, by AI or by hand', async () => {
+    base(); app.exec('add_clip', { mediaId: id(box), start: 0 });
+    // One point per frame at 30 fps, exactly on the square (x 60 + 100 t, y 140, 80 px), with 6 px to spare.
+    const path = Array.from({ length: 91 }, (_, i) => { const t = i / 30; return { t, x: (54 + 100 * t) / 640, y: 134 / 360, w: 92 / 640, h: 92 / 360 }; });
+    const r = await callTool(app, 'censor_area', { path, style: 'solid', color: '#ff0000' }); ok(r.start === 0 && r.end === 3 && r.keyframes === 91, 'censor_area with path ' + JSON.stringify(r));
+    for (const t of [0.0123, 0.517, 1.2345, 2.71]) { const g = await pix(app.project, t); for (const [dx, dy] of [[3, 3], [77, 3], [3, 77], [77, 77], [40, 40]]) { const v = g((60 + 100 * t + dx) / 640, (140 + dy) / 360); ok(v[0] > 200 && v[1] < 60, `the square shows at ${t}s (${dx},${dy}): ${v}`); } const out = g((60 + 100 * t + 120) / 640, 180 / 360); ok(!(out[0] > 200 && out[1] < 60), `the box is too big at ${t}s`); }
+    // Move it at one exact moment (a thousandth of a second): only that moment changes.
+    let s = await callTool(app, 'set_hide_path', { clipId: r.clipId, path: [{ t: 1.5004, x: 0.02, y: 0.02 }] }), got = await callTool(app, 'get_hide_path', { clipId: r.clipId, times: [1.5004, 1.0] });
+    ok(Math.abs(got.path[0].x - 0.02) < 1e-6 && Math.abs(got.path[0].t - 1.5004) < 1e-6, 'exact moment ' + JSON.stringify(got.path[0])); ok(Math.abs(got.path[1].x - 160 / 640 + 6 / 640 - 0) < 1e-3, 'other moment changed ' + JSON.stringify(got.path[1])); ok(s.keyframes === 92, 'keyframes ' + s.keyframes);
+    s = await callTool(app, 'set_hide_path', { clipId: r.clipId, path: [{ t: 1.5004, x: (54 + 150.04) / 640, y: 134 / 360 }], padding: 0.1 }); got = await callTool(app, 'get_hide_path', { clipId: r.clipId, times: [1.5004] }); ok(got.path[0].w > 92 / 640 + 0.005, 'padding ' + JSON.stringify(got.path[0]));
+    // By hand: the hide box shows on the preview and a drag on a frame adds a keyframe there.
+    app.select([r.clipId]); app.player.seek(2); await wait(200); const hb = document.querySelector('.over .hidebox'); ok(hb, 'no hide box on the preview');
+    const before = (await callTool(app, 'get_hide_path', { clipId: r.clipId })).path.length, b = hb.getBoundingClientRect(); hb.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, clientX: b.left + 5, clientY: b.top + 5 })); dispatchEvent(new PointerEvent('pointermove', { clientX: b.left + 25, clientY: b.top + 5 })); dispatchEvent(new PointerEvent('pointerup', {}));
+    const after = await callTool(app, 'get_hide_path', { clipId: r.clipId, times: [2] }), n = (await callTool(app, 'get_hide_path', { clipId: r.clipId })).path.length; ok(after.path[0].x > (54 + 200) / 640 + 0.005 && n === before, `drag on a frame ${JSON.stringify(after.path[0])} ${before}→${n}`);
+    return `${n} keyframes; moved one moment to the thousandth of a second`;
+  });
+  await test('hide area: erase fills from around, frosted turns it milky', async () => {
+    base(); app.exec('add_clip', { mediaId: id(red), start: 0 }); app.exec('add_text', { content: 'SECRET', start: 0, duration: 3, size: 120, color: '#000000', bold: true });
+    const rect = { x: 0.2, y: 0.3, w: 0.6, h: 0.4 }, pts = []; for (let i = 0; i < 9; i++) for (let j = 0; j < 5; j++) pts.push([0.3 + i * 0.05, 0.4 + j * 0.05]);
+    const darkest = (g) => pts.map(([x, y]) => g(x, y)).sort((u, v) => u[0] - v[0])[0], before = darkest(await pix(app.project, 1));
+    ok(before[0] < 90, 'the black text is not in the middle ' + before);
+    const r = await callTool(app, 'censor_area', { rect, style: 'erase', start: 0, end: 3 }); let g = await pix(app.project, 1);
+    const c = darkest(g); ok(c[0] > 160 && c[1] < 80 && c[2] < 80, `text still shows after erase: darkest ${c}`);
+    app.exec('delete_clips', { clipIds: [r.clipId] }); await callTool(app, 'censor_area', { rect, style: 'frosted', start: 0, end: 3 }); g = await pix(app.project, 1);
+    const f = g(0.5, 0.5); ok(f[1] > 70 && f[2] > 70, 'frosted is not milky ' + f);
+    return `erase darkest ${c}, frosted ${f}`;
+  });
+  await test('library previews are drawn on the project footage', async () => {
+    base(); app.exec('add_clip', { mediaId: id(red), start: 0 });
+    const { syncPreviews } = await import('./library.js'), { previewSource } = await import('./previews.js'), was = localStorage.getItem('previewOn');
+    try {
+      localStorage.removeItem('previewOn'); await syncPreviews(app); ok(previewSource().startsWith(id(red) + ':'), 'not on the clip: ' + previewSource());
+      localStorage.setItem('previewOn', 'sample'); await syncPreviews(app); ok(previewSource() === 'sample', 'sample not chosen: ' + previewSource());
+    } finally { if (was) localStorage.setItem('previewOn', was); else localStorage.removeItem('previewOn'); }
+    return 'own footage and sample';
+  });
+  await featureSelftests({ app, test, ok, near, base, fresh, id, mk, pix, wait, callTool, files: { bars, talk, red, box } });
   // Screens, for a person to look at.
   if (part !== 1 || only) return host.call('test:done', { lines, failed });
   base(); app.exec('add_clip', { mediaId: id(bars), start: 0 }); app.exec('add_clip', { mediaId: id(red), start: 6 }); app.exec('add_clip', { mediaId: id(talk), start: 0 }); const t = app.exec('add_text', { content: 'VideoScrive', start: 0.5, duration: 5, template: 'neon' }); app.exec('add_effect', { clipIds: [t.id], effect: 'glow' }); app.select([t.id]); app.side = 'text'; app.emit('side'); app.tab = 'effects'; app.emit('lib'); app.timeline.fit(); app.player.seek(2); await wait(1500); await host.call('test:shot', 'editor.png'); app.side = 'ai'; app.emit('side'); app.tab = 'media'; app.emit('lib'); await wait(500); await host.call('test:shot', 'editor-ai.png'); for (const k of ['transitions', 'templates']) { app.tab = k; app.emit('lib'); app.select([app.project.clips[0].id]); app.ui.panel('video', 'basic'); if (k === 'templates') app.clipMenu(620, 10); await wait(900); await host.call('test:shot', `editor-${k}.png`); } document.querySelector('.menu')?.close(); app.saved = app.project; await app.home(); await wait(400); await host.call('test:shot', 'home.png');

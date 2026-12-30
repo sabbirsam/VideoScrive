@@ -1,0 +1,17 @@
+{
+  "name": "Location Card",
+  "category": "Cinematic",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "style": {
+    "font": "Oswald",
+    "size": 54,
+    "bold": false,
+    "align": "left",
+    "color": "#ffffff",
+    "letterSpacing": 8,
+    "shadow": 0.5,
+    "animIn": "typewriter",
+    "animDuration": 1.4
+  }
+}

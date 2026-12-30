@@ -1,0 +1,23 @@
+{
+  "name": "Beat Punch",
+  "category": "Trending",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "params": [
+    [
+      "amount",
+      "Amount",
+      0,
+      1,
+      0.5
+    ],
+    [
+      "bpm",
+      "Beats a minute",
+      60,
+      180,
+      120
+    ]
+  ],
+  "glsl": "vec4 C(vec2 q){return T(clamp(q,.0005,.9995));}\nvec4 fx(vec2 uv){float f=fract(time*u_bpm/60.);float k=exp(-f*6.)*u_amount;vec2 q=uv-.5;vec4 b=C(q*(1.-.11*k)+.5);vec3 s=vec3(0);for(int i=0;i<18;i++){float z=1.-.11*k-float(i)/17.*.1*k;vec2 p=q*z+.5,o=q*.03*k;s+=vec3(C(p+o).r,C(p).g,C(p-o).b);}s/=18.;return vec4(mix(b.rgb,s,smoothstep(0.,.15,k))*(1.+.22*k),b.a);}"
+}

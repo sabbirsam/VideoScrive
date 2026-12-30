@@ -1,0 +1,30 @@
+{
+  "name": "Atmosphere Haze",
+  "category": "Cinematic",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "params": [
+    [
+      "amount",
+      "Amount",
+      0,
+      1,
+      0.5
+    ],
+    [
+      "angle",
+      "Light angle",
+      0,
+      180,
+      60
+    ],
+    [
+      "warm",
+      "Warmth",
+      0,
+      1,
+      0.5
+    ]
+  ],
+  "glsl": "vec4 C(vec2 q){return T(clamp(q,.0005,.9995));}\nfloat fb(vec2 p){return N(p)*.5+N(p*2.03+3.)*.27+N(p*4.1+9.)*.15+N(p*8.3+1.)*.08;}vec4 fx(vec2 uv){vec4 b=C(uv);vec2 q=vec2(uv.x*asp,uv.y);float a=radians(u_angle);vec2 d=vec2(cos(a),sin(a));float s=dot(q,vec2(-d.y,d.x));float ray=smoothstep(.35,.8,N(vec2(s*5.+time*.05,2.))*.65+N(vec2(s*13.-time*.07,5.))*.35);float f=fb(q*2.2+vec2(time*.06,-time*.03));float fall=smoothstep(1.1,0.,uv.y);vec3 h=mix(vec3(.62,.76,.95),vec3(1.,.8,.55),u_warm);float k=(f*.45+ray*f*.95*fall)*u_amount;vec3 c=mix(b.rgb,b.rgb*.9+h*.1,u_amount);c=1.-(1.-c)*(1.-h*k*.62);return vec4(c,b.a);}"
+}

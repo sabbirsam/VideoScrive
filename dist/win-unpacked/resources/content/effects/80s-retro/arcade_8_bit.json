@@ -1,0 +1,30 @@
+{
+  "name": "Arcade 8-bit",
+  "category": "80s Retro",
+  "author": "VideoScrive",
+  "license": "GPL-3.0-or-later",
+  "params": [
+    [
+      "size",
+      "Pixel size",
+      3,
+      24,
+      8
+    ],
+    [
+      "levels",
+      "Colours",
+      2,
+      8,
+      4
+    ],
+    [
+      "scan",
+      "Screen lines",
+      0,
+      1,
+      0.35
+    ]
+  ],
+  "glsl": "vec4 C(vec2 q){return T(clamp(q,.0005,.9995));}\nfloat B2(vec2 a){a=floor(a);return fract(a.x*.5+a.y*a.y*.75);}\nfloat B8(vec2 a){return (B2(a*.25)*.0625+B2(a*.5)*.25+B2(a));}\nvec4 fx(vec2 uv){vec2 g=u_size*S/res;vec2 i=floor(uv/g);vec4 b=C((i+.5)*g);float n=floor(u_levels+.5);vec3 c=pow(b.rgb,vec3(.9));c=mix(vec3(L(c)),c,1.45);c=floor(clamp(c,0.,1.)*(n-1.)+B8(i))/(n-1.);vec2 f=fract(uv/g);c*=1.-u_scan*.55*smoothstep(.25,.5,abs(f.y-.5))-u_scan*.2*smoothstep(.35,.5,abs(f.x-.5));return vec4(c,b.a);}"
+}
